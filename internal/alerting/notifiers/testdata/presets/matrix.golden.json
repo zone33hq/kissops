@@ -1,0 +1,10 @@
+{
+  "body": "{\"msgtype\": \"m.text\", \"body\": \"[critical] checkout: ZeroDivisionError\\n12 events in 5m across 3 hosts\\nhttps://ops.example/alerts/al_golden\"}",
+  "headers": {
+    "Authorization": "Bearer aSampleMatrixToken",
+    "Content-Type": "application/json"
+  },
+  "host": "https://matrix.example.org",
+  "method": "PUT",
+  "url": "/_matrix/client/v3/rooms/%21abc123%3Aexample.org/send/m.room.message/al_golden-1789029000"
+}

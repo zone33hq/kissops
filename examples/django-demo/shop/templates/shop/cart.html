@@ -1,0 +1,13 @@
+{% extends "shop/_base.html" %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+<div class="crumb"><a href="/">Home</a> · Cart</div>
+<h1>Your cart</h1>
+<ul>
+{% for p in items %}
+  <li>{{ p.name }} — €{{ p.price_cents|slice:":-2" }}.{{ p.price_cents|slice:"-2:" }}</li>
+{% endfor %}
+</ul>
+<p><strong>Subtotal:</strong> €{{ subtotal_cents|slice:":-2" }}.{{ subtotal_cents|slice:"-2:" }}</p>
+<form action="/checkout/" method="get"><button>Checkout</button></form>
+{% endblock %}

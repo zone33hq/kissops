@@ -1,0 +1,19 @@
+# Security-only lint for `make audit-sec`. Kept apart from .golangci.yml so
+# style findings never mask a security one, and so this set can be zero while
+# the style set is not. Non-test code only: a test writing a 0644 fixture is
+# not an attack surface. An accepted finding is annotated at its site with
+# `//nolint:<linter> // <reason>`, never excluded here.
+run:
+  timeout: 5m
+  tests: false
+linters:
+  disable-all: true
+  enable:
+    - gosec
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - noctx
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

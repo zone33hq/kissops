@@ -1,0 +1,8 @@
+{% extends "shop/_base.html" %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
+<div class="crumb"><a href="/">Home</a> · <a href="/blog/">Journal</a> · {{ post.title }}</div>
+<h1>{{ post.title }}</h1>
+<p class="muted">by {{ post.author }}</p>
+<p>{{ post.body }}</p>
+{% endblock %}

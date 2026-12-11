@@ -1,0 +1,29 @@
+# Postgres for the storage conformance suite. Not part of any deployment.
+#
+# `make test` stays SQLite-only and needs no Docker — the shared query code has
+# to keep its fast, dependency-free test path, because that is the one that runs
+# on every change. This file backs `make test-pg`, which runs the same suite
+# against the other engine.
+services:
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: kissops_test
+    ports: ["55432:5432"]
+    # A test database has nothing to lose on a crash, and turning off durability
+    # makes the suite roughly 5x faster.
+    tmpfs: ["/var/lib/postgresql/data"]
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - synchronous_commit=off
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kissops_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

@@ -1,0 +1,28 @@
+{{define "title"}}Projects · KissOPS{{end}}
+{{define "content"}}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">Projects</h1>
+  <a href="/projects/new" class="px-3 py-2 bg-indigo-600 rounded hover:bg-indigo-500 text-sm">+ New project</a>
+</div>
+{{if not .Projects}}
+  <p class="text-slate-400">No projects yet. <a class="text-indigo-400" href="/projects/new">Create one</a> to get an ingest token.</p>
+{{else}}
+<table class="w-full text-sm">
+  <thead class="text-left text-slate-400 border-b border-slate-800">
+    <tr><th class="py-2 pr-3">Name</th><th class="pr-3">Slug</th><th class="pr-3">Created</th></tr>
+  </thead>
+  <tbody>
+  {{range .Projects}}
+    <tr class="border-b border-slate-900 hover:bg-slate-900/50">
+      <td class="py-2 pr-3">
+        <a class="text-indigo-400 hover:text-indigo-300" href="/projects/{{.ID}}">{{.Name}}</a>
+      </td>
+      <td class="pr-3 font-mono text-slate-300">{{.Slug}}</td>
+      <td class="pr-3 text-slate-400">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}
+{{template "base" .}}

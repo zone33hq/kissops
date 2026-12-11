@@ -1,0 +1,21 @@
+-- 0055_pings_days_default_7.sql — same statement as the SQLite migration of
+-- the same number; see its header for the full rationale.
+--
+-- retention_policies is a plain (unpartitioned) table in both engines, so the
+-- backfill needs no Postgres-specific shape.
+--
+-- It does update every org in one pass, but NOT because row-level security
+-- leaves it alone: 0036 puts retention_policies in its loop and applies both
+-- ENABLE and FORCE ROW LEVEL SECURITY to it. Under the app role this
+-- statement would match only the scoped org — and nothing at all unscoped,
+-- since kissops_current_org() is NULL there. It works because migrations run
+-- on the admin pool as kissops_admin, which is BYPASSRLS (0036). Anything
+-- that moves migrations onto the app role turns this into a silent no-op.
+--
+-- Backfill rule: move only rows still at the OLD default (14) to the new one
+-- (7); a deliberately-chosen value (30, 3, ...) is left untouched. An admin
+-- who happened to pick 14 on purpose is moved along with everyone who never
+-- touched the field — there is no way to tell the two apart, and the
+-- alternative is leaving every existing instance on the pre-rollup default
+-- forever.
+UPDATE retention_policies SET pings_days = 7 WHERE pings_days = 14;

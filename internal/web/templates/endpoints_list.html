@@ -1,0 +1,68 @@
+{{define "title"}}Endpoints · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <div class="flex items-baseline justify-between mb-3">
+    <h1 class="text-2xl font-semibold">Endpoints</h1>
+    <p class="text-xs text-slate-500">Last {{.WindowHours}}h · Δ vs {{.PrevOffsetDay}} days ago</p>
+  </div>
+
+  {{if .Baselining}}
+  <div class="mb-4 border border-slate-800 bg-slate-900/40 text-slate-300 px-3 py-2 rounded text-xs">
+    {{icon "hourglass"}} Baselining in progress · {{.BaselineProgress}} · week-over-week comparisons unlock {{.BaselinedAt.Format "Jan 2"}}.
+  </div>
+  {{end}}
+
+  {{if .Releases}}
+  <div class="mb-4 border border-slate-800 bg-slate-900/40 px-3 py-2 rounded text-xs flex items-baseline gap-3 flex-wrap">
+    <span class="text-slate-500 uppercase tracking-widest">{{icon "rocket"}} Releases · last 24h</span>
+    {{range .Releases}}
+      <span class="font-mono text-slate-300" title="First error observed at this timestamp">
+        {{.Release}} <span class="text-slate-500">· {{.FirstSeenAt.Format "15:04"}}</span>
+      </span>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if not .ProjectID}}
+    <p class="text-slate-500">Create a project to start collecting transactions.</p>
+  {{else}}
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Route</th>
+        <th class="py-2 pr-3">Method</th>
+        <th class="py-2 pr-3 text-right"><a class="hover:text-slate-200" href="{{call .SortLinks "hits"}}">Hits</a></th>
+        <th class="py-2 pr-3 text-right"><a class="hover:text-slate-200" href="{{call .SortLinks "avg_ms"}}">Avg ms</a></th>
+        <th class="py-2 pr-3 text-right"><a class="hover:text-slate-200" href="{{call .SortLinks "delta_pct"}}">Δ vs 7d</a></th>
+        <th class="py-2 pr-3 text-right"><a class="hover:text-slate-200" href="{{call .SortLinks "error_rate"}}">Error rate</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      <tr class="border-b border-slate-900 align-top">
+        <td class="py-2 pr-3 font-mono">{{.Name}}</td>
+        <td class="py-2 pr-3 text-slate-400">{{if .Method}}{{.Method}}{{else}}<span class="text-slate-600">—</span>{{end}}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">{{.Hits}}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">{{printf "%.0f" .AvgMs}}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">
+          {{if eq (printf "%s" .DeltaState) "baselining"}}<span class="text-slate-500 italic">baselining</span>
+          {{else if eq (printf "%s" .DeltaState) "no_baseline"}}<span class="text-slate-600" title="No traffic in the comparison window">—</span>
+          {{else if eq (printf "%s" .DeltaState) "up"}}<span class="text-rose-400">+{{printf "%.1f" .DeltaPct}}%</span>
+          {{else if eq (printf "%s" .DeltaState) "down"}}<span class="text-emerald-400">{{printf "%.1f" .DeltaPct}}%</span>
+          {{else if eq (printf "%s" .DeltaState) "stable"}}<span class="text-slate-400">{{if gt .DeltaPct 0.0}}+{{end}}{{printf "%.1f" .DeltaPct}}%</span>
+          {{else}}<span class="text-slate-600">—</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 text-right tabular-nums">
+          {{if eq .StatusColor "rose"}}<span class="text-rose-400">{{printf "%.1f" (mulf .ErrorRate 100.0)}}%</span>
+          {{else}}<span class="text-slate-400">{{printf "%.1f" (mulf .ErrorRate 100.0)}}%</span>{{end}}
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="text-slate-500 py-4">No transactions in the last {{.WindowHours}} hours. Configure your Sentry SDK with <code class="text-slate-300">traces_sample_rate &gt; 0</code> and route to this DSN.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</section>
+{{end}}
+{{template "base" .}}

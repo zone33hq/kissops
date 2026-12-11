@@ -1,0 +1,131 @@
+{
+  "custom": {
+    "body": "",
+    "headers": {},
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "discord": {
+    "body": {
+      "content": "**[critical]** checkout: ZeroDivisionError\n12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "gotify": {
+    "body": {
+      "message": "12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden",
+      "priority": 8,
+      "title": "[critical] checkout: ZeroDivisionError"
+    },
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Gotify-Key": "ASampleAppToken"
+    },
+    "host": "https://gotify.example.com",
+    "method": "POST",
+    "request_uri": "/message"
+  },
+  "matrix": {
+    "body": {
+      "body": "[critical] checkout: ZeroDivisionError\n12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden",
+      "msgtype": "m.text"
+    },
+    "headers": {
+      "Authorization": "Bearer aSampleMatrixToken",
+      "Content-Type": "application/json"
+    },
+    "host": "https://matrix.example.org",
+    "method": "PUT",
+    "request_uri": "/_matrix/client/v3/rooms/%21abc123%3Aexample.org/send/m.room.message/al_golden-1789029000"
+  },
+  "mattermost": {
+    "body": {
+      "text": "**[critical]** checkout: ZeroDivisionError\n12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "ntfy": {
+    "body": "12 events in 5m across 3 hosts",
+    "headers": {
+      "Authorization": "Bearer tk_sample_ntfy",
+      "Click": "https://ops.example/alerts/al_golden",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Priority": "5",
+      "Title": "[critical] checkout: ZeroDivisionError"
+    },
+    "host": "https://ntfy.sh",
+    "method": "POST",
+    "request_uri": "/kissops%2Falerts"
+  },
+  "pushover": {
+    "body": {
+      "message": "12 events in 5m across 3 hosts",
+      "priority": 1,
+      "title": "[critical] checkout: ZeroDivisionError",
+      "token": "aSamplePushoverToken",
+      "url": "https://ops.example/alerts/al_golden",
+      "user": "uSamplePushoverUser"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "https://api.pushover.net",
+    "method": "POST",
+    "request_uri": "/1/messages.json"
+  },
+  "rocketchat": {
+    "body": {
+      "text": "*[critical]* checkout: ZeroDivisionError\n12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "slack": {
+    "body": {
+      "text": "*[critical]* checkout: ZeroDivisionError\n12 events in 5m across 3 hosts\nhttps://ops.example/alerts/al_golden"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "teams": {
+    "body": {
+      "@context": "https://schema.org/extensions",
+      "@type": "MessageCard",
+      "summary": "checkout: ZeroDivisionError",
+      "text": "12 events in 5m across 3 hosts",
+      "title": "[critical] checkout: ZeroDivisionError"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "host": "",
+    "method": "POST",
+    "request_uri": "/"
+  },
+  "telegram": {
+    "body": "",
+    "headers": {},
+    "host": "https://api.telegram.org",
+    "method": "GET",
+    "request_uri": "/bot123:sample/sendMessage?chat_id=-100123\u0026text=%5Bcritical%5D+checkout%3A+ZeroDivisionError+%E2%80%94+https%3A%2F%2Fops.example%2Falerts%2Fal_golden"
+  }
+}

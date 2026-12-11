@@ -1,0 +1,23 @@
+KissOPS
+Copyright 2026 Zone33 Technologies SASU
+
+Licensed under the GNU Affero General Public License, version 3 only
+(AGPL-3.0-only). See LICENSE for the full text, LICENSING.md for how the
+project is licensed and contributed to, and TRADEMARK.md for the use of the
+name.
+
+This product bundles the following third-party assets, embedded in the
+server binary from internal/web/static/:
+
+- htmx 1.9.12 (internal/web/static/htmx.min.js)
+  Copyright (c) 2020, Big Sky Software
+  BSD 2-Clause License. https://github.com/bigskysoftware/htmx
+
+- Tailwind CSS 3.4.4, generated stylesheet (internal/web/static/tailwind.css)
+  Copyright (c) Tailwind Labs, Inc.
+  MIT License. https://github.com/tailwindlabs/tailwindcss
+
+Go module dependencies compiled into the binaries keep their own licences.
+`make audit-licenses` lists them; each is MIT, BSD-2-Clause, BSD-3-Clause,
+Apache-2.0, ISC or MPL-2.0. The server binary also embeds the Go standard
+library's time zone database (time/tzdata).

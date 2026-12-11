@@ -1,0 +1,64 @@
+# KissOPS, self-hosted. Two containers: the app, and Caddy for automatic TLS.
+#
+#   cp .env.example .env    # then edit it — DOMAIN and the two admin values
+#   docker compose up -d
+#
+# There is no database service because there is no database server: KissOPS
+# stores everything in one SQLite file inside the kissops-data volume. The app
+# snapshots it every day into ./backups (KISSOPS_BACKUP_DIR, newest 7 kept);
+# copy that directory off the box. Restore: see README "Backups".
+#
+# Then add `backups: - source: kissops-db` to a project's kissops.yaml and put
+# that project's DSN in KISSOPS_SELF_DSN: a late or shrunken backup pages you.
+#
+# Only using this on a laptop? Drop the caddy service, publish the app's port
+# with `ports: ["8080:8080"]`, and set BASE_URL=http://localhost:8080.
+
+services:
+  kissops:
+    # Built from this checkout so a `git clone && docker compose up` works with
+    # no registry account. Swap for a published image once you want upgrades
+    # without a rebuild.
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The app listens inside the network; Caddy is what faces the internet.
+      HTTP_ADDR: ":8080"
+      SQLITE_PATH: /data/kissops.db
+      KISSOPS_BACKUP_DIR: /backups
+      # Caddy is the only peer on this network, so its X-Forwarded-For is
+      # believed. Compose networks live in 172.16.0.0/12 unless you changed it.
+      KISSOPS_TRUSTED_PROXIES: "172.16.0.0/12"
+    volumes:
+      - kissops-data:/data
+      # The app runs as UID 65532 (distroless nonroot): the named volume above
+      # inherits the right owner, but this bind mount does not. Once, on the
+      # host: mkdir -p backups && sudo chown 65532:65532 backups
+      - ./backups:/backups
+    # Deliberately no `ports:` — publishing 8080 would expose the app on plain
+    # HTTP alongside the TLS Caddy is terminating.
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - kissops
+
+volumes:
+  kissops-data:
+  caddy-data:
+  caddy-config:

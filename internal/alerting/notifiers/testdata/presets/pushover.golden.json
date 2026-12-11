@@ -1,0 +1,9 @@
+{
+  "body": "{\"token\": \"aSamplePushoverToken\", \"user\": \"uSamplePushoverUser\", \"title\": \"[critical] checkout: ZeroDivisionError\", \"message\": \"12 events in 5m across 3 hosts\", \"url\": \"https://ops.example/alerts/al_golden\", \"priority\": 1}",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "host": "https://api.pushover.net",
+  "method": "POST",
+  "url": "/1/messages.json"
+}

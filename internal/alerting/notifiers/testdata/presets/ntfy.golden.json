@@ -1,0 +1,13 @@
+{
+  "body": "12 events in 5m across 3 hosts",
+  "headers": {
+    "Authorization": "Bearer tk_sample_ntfy",
+    "Click": "https://ops.example/alerts/al_golden",
+    "Content-Type": "text/plain; charset=utf-8",
+    "Priority": "5",
+    "Title": "[critical] checkout: ZeroDivisionError"
+  },
+  "host": "https://ntfy.sh",
+  "method": "POST",
+  "url": "/kissops%2Falerts"
+}

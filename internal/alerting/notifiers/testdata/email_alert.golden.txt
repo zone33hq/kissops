@@ -1,0 +1,8 @@
+From: alerts@kissops.example
+To: oncall@example.com
+Subject: [critical] checkout: ZeroDivisionError
+Content-Type: text/plain; charset=utf-8
+
+12 events in 5m across 3 hosts
+
+https://ops.example/alerts/al_golden

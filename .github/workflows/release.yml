@@ -1,0 +1,115 @@
+name: Release
+
+# A tag vX.Y.Z (or vX.Y.Z-rc.N) on a tested commit publishes the image
+# ghcr.io/zone33hq/kissops. Servers never build: they run the digest of a
+# tag this workflow pushed.
+#
+#   git tag -s v0.42.0 -m v0.42.0 && git push origin v0.42.0
+#
+# A release candidate (-rc.N) publishes its own tag only; `latest` and the
+# X.Y tag move on a final release.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./...
+      - run: go test -count=1 -timeout 30m ./...
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Version and tags
+        id: v
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/zone33hq/kissops"
+          tags="$image:$version"
+          case "$version" in
+            *-rc.*) ;;
+            *) tags="$tags,$image:${version%.*},$image:latest" ;;
+          esac
+          {
+            echo "version=$version"
+            echo "tags=$tags"
+            echo "commit=$(git rev-parse --short HEAD)"
+            echo "buildtime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Optional registry mirror for the base images (golang on Docker Hub,
+      # distroless on gcr.io), set with the CI_REGISTRY_MIRROR variable and
+      # CI_REGISTRY_MIRROR_TOKEN secret. Unset, or when the token is refused, the
+      # builder pulls from the registries directly: the mirror never fails a
+      # release. BuildKit also falls back to the registry by itself if the
+      # mirror stops answering mid-build. Forks need neither.
+      - name: Image mirror
+        env:
+          MIRROR: ${{ vars.CI_REGISTRY_MIRROR }}
+          MIRROR_TOKEN: ${{ secrets.CI_REGISTRY_MIRROR_TOKEN }}
+        run: |
+          if [ -n "$MIRROR" ] && [ -n "$MIRROR_TOKEN" ] &&
+            printf '%s\n' "$MIRROR_TOKEN" | docker login "$MIRROR" --username token --password-stdin >/dev/null 2>&1; then
+            conf="$RUNNER_TEMP/buildkitd.toml"
+            printf '[registry."docker.io"]\n  mirrors = ["%s"]\n\n[registry."gcr.io"]\n  mirrors = ["%s/gcr"]\n' "$MIRROR" "$MIRROR" > "$conf"
+            echo "BUILDKITD_CONFIG=$conf" >> "$GITHUB_ENV"
+            echo "Base images come through $MIRROR."
+          else
+            echo "::warning::Base images come from their registries: the mirror is not configured or refused the token."
+          fi
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          buildkitd-config: ${{ env.BUILDKITD_CONFIG }}
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # linux/amd64 only: it is what the servers run, and the Dockerfile
+      # compiles natively, so a second platform would build under emulation.
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.v.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.v.outputs.version }}
+            COMMIT=${{ steps.v.outputs.commit }}
+            BUILDTIME=${{ steps.v.outputs.buildtime }}
+          labels: |
+            org.opencontainers.image.title=KissOPS
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: true
+          sbom: true
+
+      - name: Summary
+        run: |
+          {
+            echo "Published \`${{ steps.v.outputs.tags }}\`"
+            echo
+            echo "Digest: \`${{ steps.build.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

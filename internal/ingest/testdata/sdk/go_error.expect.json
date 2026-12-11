@@ -1,0 +1,9 @@
+{
+  "group_hash": "459a323e61893052b1d3424de88b46451e6dc6b613b8e96b5ccf5d8c10f50cf0",
+  "title": "open /etc/kissops/missing.toml: no such file or directory",
+  "culprit": "tmp.Mzoh4t6iJa/go/main.go in main",
+  "platform": "go",
+  "frames_count": 1,
+  "exc_type": "*fs.PathError",
+  "exc_value": "open /etc/kissops/missing.toml: no such file or directory"
+}

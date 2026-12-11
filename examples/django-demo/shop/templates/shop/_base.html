@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}Atelier Demo{% endblock %} · Atelier</title>
+<meta name="kissops-dsn" content="{{ kissops_public_dsn }}">
+{% if kissops_public_dsn %}
+<script src="https://browser.sentry-cdn.com/8.55.0/bundle.min.js" crossorigin="anonymous"></script>
+<script>
+  // Guarded on window.Sentry: a blocked or unreachable CDN would otherwise
+  // throw a ReferenceError on every page of the storefront.
+  if (window.Sentry) {
+    // The public DSN comes from the <meta> tag the context processor fills;
+    // the server DSN never reaches this page. See INTEGRATING.md, "Frontend errors".
+    Sentry.init({
+      dsn: document.querySelector('meta[name=kissops-dsn]').content,
+      environment: "{{ kissops_environment }}",
+      release: "{{ kissops_release }}",
+    });
+    // ?js-error=1 throws on load so a headless check can drive it; the footer
+    // button does the same for a human.
+    if (new URLSearchParams(location.search).get("js-error") === "1") {
+      setTimeout(function () { var cart = null; return cart.items.length; }, 0);
+    }
+  }
+</script>
+{% endif %}
+<style>
+  body{font-family:system-ui,sans-serif;max-width:900px;margin:0 auto;padding:1rem;color:#222;background:#fafaf6}
+  header{display:flex;gap:1rem;align-items:baseline;border-bottom:1px solid #ddd;padding-bottom:.5rem;margin-bottom:1rem}
+  header a{color:#333;text-decoration:none;font-weight:500}
+  header a:hover{text-decoration:underline}
+  h1{font-size:1.4rem;margin:1rem 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+  .card{border:1px solid #ddd;border-radius:6px;padding:.75rem;background:#fff}
+  .card .price{font-weight:600}
+  .muted{color:#777;font-size:.9rem}
+  form{display:inline}
+  input,button{padding:.4rem .6rem;font:inherit}
+  .crumb{font-size:.85rem;color:#777;margin-bottom:.5rem}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="font-weight:700">Atelier</a>
+  <a href="/products/">Shop</a>
+  <a href="/blog/">Journal</a>
+  <a href="/cart/">Cart</a>
+  <a href="/account/">Account</a>
+  <form action="/search/" method="get" style="margin-left:auto">
+    <input name="q" placeholder="search…" value="{{ request.GET.q }}">
+  </form>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer class="muted" style="margin-top:2rem;border-top:1px solid #ddd;padding-top:.5rem">
+  Demo storefront · errors and logs piped to KissOPS
+  {% if kissops_public_dsn %}· <button type="button" id="js-break" onclick="var cart = null; return cart.items.length;">Break the page (browser error)</button>{% endif %}
+</footer>
+</body>
+</html>

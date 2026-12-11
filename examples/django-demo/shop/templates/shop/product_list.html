@@ -1,0 +1,25 @@
+{% extends "shop/_base.html" %}
+{% block title %}Shop{% endblock %}
+{% block content %}
+<div class="crumb"><a href="/">Home</a> · Shop{% if category %} · {{ category }}{% endif %}</div>
+<h1>Shop {% if category %}<span class="muted">({{ category }})</span>{% endif %}</h1>
+<p>
+  <a href="/products/">All</a> ·
+  <a href="/products/?category=apparel">Apparel</a> ·
+  <a href="/products/?category=accessories">Accessories</a> ·
+  <a href="/products/?category=home">Home</a> ·
+  <a href="/products/?category=stationery">Stationery</a> ·
+  <a href="/products/?category=grocery">Grocery</a>
+</p>
+<div class="grid">
+{% for p in products %}
+  <a class="card" href="/products/{{ p.slug }}/" style="text-decoration:none;color:inherit">
+    <div>{{ p.name }}</div>
+    <div class="price">€{{ p.price_cents|slice:":-2" }}.{{ p.price_cents|slice:"-2:" }}</div>
+    <div class="muted">{{ p.category }} · {% if p.stock %}{{ p.stock }} in stock{% else %}sold out{% endif %}</div>
+  </a>
+{% empty %}
+  <p class="muted">Nothing here.</p>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+-- 0054_ping_events_org_ts.sql — org-leading index for ping_events' prune.
+-- Same table as
+-- the SQLite migration of the same number; see its header.
+--
+-- ping_events is PARTITION BY RANGE (ts) (0035_baseline.sql), and this is a
+-- plain CREATE INDEX on the partitioned parent — the same shape 0035 uses for
+-- idx_ping_events_monitor, no ON ONLY and no manual ATTACH. Postgres makes a
+-- CREATE INDEX on a partitioned parent itself partitioned: it recurses onto
+-- every existing leaf immediately, and kissops_ensure_partitions' `CREATE
+-- TABLE ... PARTITION OF ping_events` (0035_baseline.sql) attaches a matching
+-- index on every leaf it creates from now on, so this one statement covers
+-- existing and future days without touching the partition-maintenance code.
+CREATE INDEX idx_ping_events_org_ts ON ping_events(org_id, ts);

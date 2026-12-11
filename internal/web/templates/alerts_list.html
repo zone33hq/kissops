@@ -1,0 +1,130 @@
+{{define "title"}}Alerts · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <div class="flex flex-wrap items-center gap-3 mb-3">
+    <h1 class="text-2xl font-semibold">Alerts {{if .ProjectView}}<span class="text-sm text-slate-500 font-normal">· this project</span>{{else}}<span class="text-sm text-slate-500 font-normal">· global</span>{{end}}</h1>
+    {{/* Desktop popups: a per-browser convenience driven by static/popup.js.
+         Hidden until the script runs, so a browser without JS shows nothing. */}}
+    <div id="popup-control" class="ml-auto" hidden>
+      <div class="flex items-center gap-2 text-xs text-slate-400">
+        <span>Desktop popups</span>
+        <button type="button" data-popup-mode="off" aria-pressed="true" class="px-2 py-1 rounded bg-indigo-600 text-white">off</button>
+        <button type="button" data-popup-mode="mine" aria-pressed="false" class="px-2 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">mine</button>
+        <button type="button" data-popup-mode="all" aria-pressed="false" class="px-2 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">all</button>
+        <button type="button" data-popup-test class="underline hover:text-slate-100" hidden>test</button>
+        <span data-popup-status class="text-slate-500"></span>
+      </div>
+    </div>
+  </div>
+  <p id="popup-help" class="mb-3 text-xs text-slate-500" hidden>Only while a KissOPS tab is open. "mine" = paged to you or assigned to you; team channels count under "all".</p>
+
+  <div class="flex gap-2 mb-3 text-xs items-center">
+    {{$scopeQS := ""}}{{if eq .Scope "global"}}{{$scopeQS = "&scope=global"}}{{end}}
+    {{range $s := mkslice "open" "acked" "resolved" "any"}}
+    <a href="/alerts?status={{$s}}{{$scopeQS}}"
+       class="px-2 py-1 rounded {{if eq $s $.Status}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300 hover:bg-slate-700{{end}}">{{$s}}</a>
+    {{end}}
+    <span class="text-slate-700 mx-2">|</span>
+    {{if .CurrentProjectID}}
+    <a href="/alerts?status={{.Status}}"
+       class="px-2 py-1 rounded {{if .ProjectView}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300 hover:bg-slate-700{{end}}">project</a>
+    {{end}}
+    <a href="/alerts?status={{.Status}}&scope=global"
+       class="px-2 py-1 rounded {{if not .ProjectView}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300 hover:bg-slate-700{{end}}">global</a>
+    {{if .HistoryWindowDays}}
+    <span class="ml-auto text-slate-500 text-xs">Showing last {{.HistoryWindowDays}} days · <a href="/projects" class="underline text-amber-300">upgrade for full history</a></span>
+    {{end}}
+  </div>
+
+  {{/* CSS-only bulk toolbar: visible when any checkbox is selected (Pro only). */}}
+  <style>
+    /* Hide the toolbar by default; reveal when any checkbox in the list is checked. */
+    .bulk-toolbar { display: none; }
+    table.alerts-table:has(input[name="alert_ids"]:checked) ~ .bulk-toolbar { display: flex; }
+  </style>
+
+  <form id="alerts-bulk-form" method="POST">
+    <table class="w-full text-sm alerts-table">
+      <thead>
+        <tr class="text-slate-400 text-left border-b border-slate-800">
+          {{if .CanBulkAction}}<th class="py-2 pr-2 w-6"></th>{{end}}
+          <th class="py-2 pr-3">Sev</th>
+          <th class="py-2 pr-3">Title</th>
+          {{if not $.ProjectView}}<th class="pr-3">Project</th>{{end}}
+          <th class="py-2 pr-3">Source</th>
+          <th class="py-2 pr-3">Status</th>
+          <th class="py-2 pr-3">Assignee</th>
+          <th class="py-2 pr-3">Open since</th>
+          <th class="py-2 pr-3">Last checked</th>
+          <th class="py-2 pr-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range $a := .Alerts}}
+        <tr class="border-b border-slate-900 align-top hover:bg-slate-900/30">
+          {{if $.CanBulkAction}}
+          <td class="py-2 pr-2"><input type="checkbox" name="alert_ids" value="{{$a.ID}}" form="alerts-bulk-form"
+                                       class="rounded border-slate-700 bg-slate-900"></td>
+          {{end}}
+          <td class="py-2 pr-3">
+            {{if eq (printf "%s" $a.Severity) "critical"}}<span class="text-rose-500">●</span> crit
+            {{else if eq (printf "%s" $a.Severity) "error"}}<span class="text-rose-400">●</span> err
+            {{else if eq (printf "%s" $a.Severity) "warning"}}<span class="text-amber-400">●</span> warn
+            {{else}}<span class="text-slate-400">●</span> info{{end}}
+          </td>
+          <td class="py-2 pr-3">
+            <a href="/alerts/{{$a.ID}}" class="font-semibold hover:text-indigo-300">{{$a.Title}}</a>
+            {{if $a.Summary}}<div class="text-slate-500 text-xs">{{$a.Summary}}</div>{{end}}
+          </td>
+          {{if not $.ProjectView}}<td class="py-2 pr-3"><a href="/alerts?project={{$a.ProjectID}}" class="font-mono text-[11px] text-slate-400 hover:text-indigo-300">{{index $.ProjectSlugs $a.ProjectID}}</a></td>{{end}}
+          <td class="py-2 pr-3 text-slate-400">{{if $a.TriggerKind}}{{triggerLabel $a.TriggerKind}}{{else}}{{$a.Source}}{{end}}</td>
+          <td class="py-2 pr-3">
+            {{if eq (printf "%s" $a.Status) "open"}}<span class="text-rose-400">open</span>
+            {{else if eq (printf "%s" $a.Status) "acked"}}<span class="text-amber-400">acked</span>
+            {{else}}<span class="text-emerald-400">resolved</span>{{end}}
+          </td>
+          <td class="py-2 pr-3">
+            {{$initials := assigneeInitials $a.AssignedTo $.AssigneeEmails}}
+            {{if $initials}}<span title="{{index $.AssigneeEmails (printf "%s" $a.AssignedTo)}}"
+              class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-900 text-indigo-200 text-xs font-semibold">{{$initials}}</span>
+            {{else}}<span class="text-slate-600">—</span>{{end}}
+          </td>
+          <td class="py-2 pr-3 text-slate-300" title="{{$a.OpenedAt.Format "2006-01-02 15:04:05 UTC"}}">{{ago $a.OpenedAt}}</td>
+          <td class="py-2 pr-3 text-slate-400 text-xs" title="{{$a.LastFiredAt.Format "2006-01-02 15:04:05 UTC"}}">{{ago $a.LastFiredAt}}</td>
+          <td class="py-2 pr-3">
+            {{if eq (printf "%s" $a.Status) "open"}}
+              <form method="POST" action="/alerts/{{$a.ID}}/ack" style="display:inline">
+                <button class="text-amber-400 hover:text-amber-300 text-xs">ack</button>
+              </form>
+              <form method="POST" action="/alerts/{{$a.ID}}/resolve" style="display:inline">
+                <button class="text-emerald-400 hover:text-emerald-300 text-xs ml-2">resolve</button>
+              </form>
+            {{else if eq (printf "%s" $a.Status) "acked"}}
+              <form method="POST" action="/alerts/{{$a.ID}}/resolve" style="display:inline">
+                <button class="text-emerald-400 hover:text-emerald-300 text-xs">resolve</button>
+              </form>
+            {{end}}
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="10" class="text-slate-500 py-4">No alerts.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+
+    {{if .CanBulkAction}}
+    <div class="bulk-toolbar mt-3 items-center gap-2 sticky bottom-2 bg-slate-900 border border-indigo-800 rounded px-3 py-2 shadow-lg">
+      <span class="text-xs text-slate-300">Selected:</span>
+      <button formaction="/alerts/bulk/ack" class="text-xs px-2 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white">ack</button>
+      <button formaction="/alerts/bulk/resolve" class="text-xs px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white">resolve</button>
+      <select name="user_id" class="text-xs bg-slate-900 border border-slate-700 rounded px-2 py-1">
+        <option value="">— assignee —</option>
+        {{range .AssigneeOpts}}<option value="{{.UserID}}">{{.Email}}</option>{{end}}
+      </select>
+      <button formaction="/alerts/bulk/assign" class="text-xs px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white">assign</button>
+    </div>
+    {{end}}
+  </form>
+</section>
+{{end}}
+{{template "base" .}}

@@ -1,0 +1,447 @@
+{{define "title"}}Hosts · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <div class="flex items-baseline justify-between mb-3">
+    <h1 class="text-2xl font-semibold">Hosts</h1>
+    {{if .CurrentProjectID}}
+    <button class="text-xs px-2 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-white"
+            onclick="document.getElementById('install-agent-slot').innerHTML=document.getElementById('install-agent-tmpl').innerHTML">
+      Install KissOPS agent
+    </button>
+    {{end}}
+  </div>
+
+  {{/* Auto-refresh the table every 5s. The poller is a SIBLING (not a parent)
+       of the table so that per-row hx-* attributes don't inherit hx-select
+       and accidentally extract #hosts-table from the modal response. */}}
+  <div hx-trigger="every 5s" hx-get="/hosts?project={{.CurrentProjectID}}"
+       hx-target="#hosts-table" hx-swap="outerHTML" hx-select="#hosts-table"
+       class="hidden"></div>
+  <table id="hosts-table" class="w-full text-sm">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Status</th>
+        <th class="py-2 pr-3">Hostname</th>
+        <th class="py-2 pr-3">Last seen</th>
+        <th class="py-2 pr-3 text-right">CPU</th>
+        <th class="py-2 pr-3 text-right">Mem</th>
+        <th class="py-2 pr-3 text-right">Swap</th>
+        <th class="py-2 pr-3 text-right">Disk</th>
+        <th class="py-2 pr-3 text-right">Inodes</th>
+        <th class="py-2 pr-3">RAID</th>
+        <th class="py-2 pr-3">Updates</th>
+        <th class="py-2 pr-3">Containers</th>
+        <th class="py-2 pr-3 text-slate-500">Distro</th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Hosts}}
+      <tr class="border-b border-slate-900 align-top cursor-pointer hover:bg-slate-900/50"
+          hx-get="/hosts/{{.AgentID}}/details?range=24h"
+          hx-target="#host-modal-slot" hx-swap="innerHTML">
+        <td class="py-2 pr-3">
+          {{if eq .StaleClass "ok"}}<span class="text-emerald-400">&#9679; live</span>
+          {{else if eq .StaleClass "warn"}}<span class="text-amber-400">&#9679; lagging</span>
+          {{else}}<span class="text-rose-500">&#9679; offline</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 font-mono text-xs">
+          {{if .Hostname}}{{.Hostname}}{{else}}<span class="text-slate-500">unknown</span>{{end}}
+          {{if .Linked}}<span class="ml-1 px-1 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px] uppercase">linked</span>{{end}}
+          <div class="text-[10px] text-slate-600">{{.AgentID}}</div>
+        </td>
+        <td class="py-2 pr-3 text-slate-400 text-xs">
+          {{if .HasMetrics}}{{.LastSampleAt.Format "2006-01-02 15:04:05"}}
+          {{else}}<span class="text-slate-600">never (registered {{.FirstSeen.Format "Jan 2"}})</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 text-right tabular-nums">{{if .HasMetrics}}{{printf "%.1f%%" .CPUPct}}{{else}}—{{end}}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">{{if .HasMetrics}}{{printf "%.1f%%" .MemPct}}{{else}}—{{end}}</td>
+        <td class="py-2 pr-3 text-right tabular-nums {{if gt .SwapPct 50.0}}text-amber-400{{end}}">
+          {{if .HasMetrics}}{{printf "%.1f%%" .SwapPct}}{{else}}—{{end}}
+        </td>
+        <td class="py-2 pr-3 text-right tabular-nums {{if gt .DiskPct 85.0}}text-rose-400{{else if gt .DiskPct 70.0}}text-amber-400{{end}}">
+          {{if .HasMetrics}}{{printf "%.1f%%" .DiskPct}}{{else}}—{{end}}
+        </td>
+        <td class="py-2 pr-3 text-right tabular-nums {{if gt .InodesPct 85.0}}text-rose-400{{else if gt .InodesPct 70.0}}text-amber-400{{end}}">
+          {{if .HasMetrics}}{{printf "%.1f%%" .InodesPct}}{{else}}—{{end}}
+        </td>
+        <td class="py-2 pr-3 text-xs">
+          {{if eq .RAIDState "ok"}}<span class="text-emerald-400">healthy</span>
+          {{else if eq .RAIDState "degraded"}}<span class="text-rose-500 font-semibold">DEGRADED</span>
+          {{else}}<span class="text-slate-600">n/a</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 text-xs">
+          {{if lt .UpdatesSecurity 0}}<span class="text-slate-600">unknown</span>
+          {{else if gt .UpdatesSecurity 0}}<span class="text-rose-400">{{.UpdatesSecurity}} sec</span>
+          {{else}}<span class="text-emerald-400">none</span>{{end}}
+          {{if ge .UpdatesOther 0}}<span class="text-slate-500"> +{{.UpdatesOther}}</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 text-xs">
+          {{if .HasMetrics}}
+            {{if gt .ContainerCount 0}}<span class="text-indigo-300">{{.ContainerCount}}</span>{{else}}<span class="text-slate-600">0</span>{{end}}
+          {{else}}—{{end}}
+        </td>
+        <td class="py-2 pr-3 text-xs text-slate-500">
+          {{if .DistroID}}{{.DistroID}} {{.DistroVersion}}{{else}}—{{end}}
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="12" class="text-slate-500 py-4">
+        No hosts reporting yet. Install the agent on a Linux machine — first metrics batch will register it within 60 seconds.
+      </td></tr>
+    {{end}}
+    </tbody>
+  </table>
+
+  {{/* Slots populated by HTMX/JS click handlers */}}
+  <div id="host-modal-slot"></div>
+  <div id="install-agent-slot"></div>
+
+  {{/* Inline template (cloned into the slot when the install button is clicked) */}}
+  {{if .CurrentProjectID}}
+  <template id="install-agent-tmpl">{{template "_install_agent_modal" .}}</template>
+  {{end}}
+</section>
+{{end}}
+
+{{define "_install_agent_modal"}}
+<div class="fixed inset-0 z-30 bg-slate-950/70 flex items-start justify-center pt-10 overflow-auto"
+     onclick="if(event.target===this){document.getElementById('install-agent-slot').innerHTML=''}">
+  <div class="bg-slate-900 border border-slate-800 rounded-lg shadow-xl w-[720px] max-w-[95vw] p-5">
+    <header class="flex items-baseline justify-between mb-3">
+      <h2 class="text-lg font-semibold">Install the KissOPS agent</h2>
+      <button class="text-slate-400 hover:text-slate-100"
+              onclick="document.getElementById('install-agent-slot').innerHTML=''">&times;</button>
+    </header>
+    <div class="flex gap-2 text-xs mb-3" id="install-tabs">
+      <button onclick="document.querySelectorAll('#install-tabs button').forEach(b=>b.className='px-2 py-1 rounded bg-slate-800 text-slate-300');this.className='px-2 py-1 rounded bg-indigo-600 text-white';document.querySelectorAll('[data-install-tab]').forEach(p=>p.style.display='none');document.querySelector('[data-install-tab=systemd]').style.display='block'"
+              class="px-2 py-1 rounded bg-indigo-600 text-white">Linux (systemd)</button>
+      <button onclick="document.querySelectorAll('#install-tabs button').forEach(b=>b.className='px-2 py-1 rounded bg-slate-800 text-slate-300');this.className='px-2 py-1 rounded bg-indigo-600 text-white';document.querySelectorAll('[data-install-tab]').forEach(p=>p.style.display='none');document.querySelector('[data-install-tab=docker]').style.display='block'"
+              class="px-2 py-1 rounded bg-slate-800 text-slate-300">Docker</button>
+      <button onclick="document.querySelectorAll('#install-tabs button').forEach(b=>b.className='px-2 py-1 rounded bg-slate-800 text-slate-300');this.className='px-2 py-1 rounded bg-indigo-600 text-white';document.querySelectorAll('[data-install-tab]').forEach(p=>p.style.display='none');document.querySelector('[data-install-tab=compose]').style.display='block'"
+              class="px-2 py-1 rounded bg-slate-800 text-slate-300">docker-compose</button>
+    </div>
+
+    {{if .OrgManager}}
+    <div data-install-tab="systemd">
+      <pre class="bg-slate-950 border border-slate-800 rounded p-3 text-xs overflow-x-auto"><code>curl -fsSL {{.Host}}/dl/install-agent.sh | \
+  KISSOPS_INGEST_URL={{.Host}} \
+  KISSOPS_INGEST_TOKEN={{.InstallToken}} \
+  sudo -E bash</code></pre>
+      <p class="text-[10px] text-slate-500 mt-2">Idempotent. Re-running upgrades the binary and preserves <code>/etc/kissops-agent.env</code> and the persisted agent_id. Uninstall with <code>sudo bash install-agent.sh --uninstall</code>.</p>
+      {{/* Piping into a root shell is a reasonable thing to be unwilling to do.
+           Offering the verified path with the same prominence answers the
+           objection better than defending the convenient one. */}}
+      <details class="mt-2">
+        <summary class="text-[10px] text-slate-500 cursor-pointer hover:text-slate-300">Rather read it first?</summary>
+        <pre class="bg-slate-950 border border-slate-800 rounded p-3 text-xs overflow-x-auto mt-1"><code>curl -fsSL {{.Host}}/dl/install-agent.sh -o install-agent.sh
+curl -fsSL {{.Host}}/dl/install-agent.sh.sha256 | sha256sum -c
+less install-agent.sh
+KISSOPS_INGEST_URL={{.Host}} \
+  KISSOPS_INGEST_TOKEN={{.InstallToken}} \
+  sudo -E bash install-agent.sh</code></pre>
+        <p class="text-[10px] text-slate-500 mt-1">The agent binary the script downloads is checksum-verified either way.</p>
+      </details>
+    </div>
+
+    <div data-install-tab="docker" style="display:none">
+      <pre class="bg-slate-950 border border-slate-800 rounded p-3 text-xs overflow-x-auto"><code>docker run -d --restart=always --name kissops-agent \
+  --pid=host --network=host \
+  -v /:/host:ro \
+  -v /etc/os-release:/etc/os-release:ro \
+  -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  -v kissops-agent-state:/var/lib/kissops-agent \
+  -e KISSOPS_INGEST_URL={{.Host}} \
+  -e KISSOPS_INGEST_TOKEN={{.InstallToken}} \
+  -e KISSOPS_DISK_PATH=/host \
+  kissops/agent:latest</code></pre>
+      <p class="text-[10px] text-amber-400 mt-2">Image not yet published to a public registry — build locally from <code>Dockerfile.agent</code> until v1.</p>
+    </div>
+
+    <div data-install-tab="compose" style="display:none">
+      <pre class="bg-slate-950 border border-slate-800 rounded p-3 text-xs overflow-x-auto"><code>services:
+  kissops-agent:
+    image: kissops/agent:latest
+    restart: always
+    pid: host
+    network_mode: host
+    volumes:
+      - /:/host:ro
+      - /etc/os-release:/etc/os-release:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - kissops-agent-state:/var/lib/kissops-agent
+    environment:
+      KISSOPS_INGEST_URL: {{.Host}}
+      KISSOPS_INGEST_TOKEN: {{.InstallToken}}
+      KISSOPS_DISK_PATH: /host
+
+volumes:
+  kissops-agent-state:</code></pre>
+    </div>
+
+    {{/* Identity: the one trap immutable-image fleets hit. */}}
+    <p class="text-[10px] text-slate-500 mt-3">
+      Each host is identified by an id the agent stores in <code>/var/lib/kissops-agent/agent_id</code>.
+      A VM redeployed with the same hostname replaces its old row on its own.
+      If hostnames change on every deploy, set <code>KISSOPS_AGENT_ID</code> (e.g. a role name) instead.
+    </p>
+    <p class="text-[10px] text-amber-400 mt-1">Never bake <code>/var/lib/kissops-agent/agent_id</code> into an image: every clone would share one id.</p>
+    {{else}}
+    <p class="text-sm text-slate-400">The ingest token is a secret. Ask an owner or admin for the install snippet.</p>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+{{define "_host_modal"}}
+<div id="kops-host-modal" class="fixed inset-0 z-30 bg-slate-950/70 flex items-start justify-center pt-10 overflow-auto"
+     onclick="if(event.target===this){document.getElementById('host-modal-slot').innerHTML=''}">
+  <div class="bg-slate-900 border border-slate-800 rounded-lg shadow-xl w-[600px] max-w-[95vw] p-5 relative">
+    <header class="flex items-baseline justify-between mb-3">
+      <div>
+        <h2 class="text-lg font-semibold font-mono">{{if .Host.Hostname}}{{.Host.Hostname}}{{else}}{{.Host.AgentID}}{{end}}</h2>
+        <p class="text-xs text-slate-500">
+          {{if .Host.DistroID}}{{.Host.DistroID}} {{.Host.DistroVersion}} · {{end}}<span title="agent version">agent {{.Host.AgentVersion}}</span>
+          {{if .OwnerProject}}<span class="ml-1">· owner <span class="text-slate-300">{{.OwnerProject.Slug}}</span></span>{{end}}
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <a class="cursor-pointer px-2 py-1 rounded {{if eq .Range "24h"}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300{{end}}"
+           hx-get="/hosts/{{.Host.AgentID}}/details?range=24h" hx-target="#host-modal-slot" hx-swap="innerHTML">24h</a>
+        <a class="cursor-pointer px-2 py-1 rounded {{if eq .Range "7d"}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300{{end}}"
+           hx-get="/hosts/{{.Host.AgentID}}/details?range=7d" hx-target="#host-modal-slot" hx-swap="innerHTML">7d</a>
+        <a class="cursor-pointer px-2 py-1 rounded {{if eq .Range "14d"}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300{{end}}"
+           hx-get="/hosts/{{.Host.AgentID}}/details?range=14d" hx-target="#host-modal-slot" hx-swap="innerHTML">14d</a>
+        {{if .CanForget}}
+        {{/* Forget is for a host that is gone for good: a redeploy replaces
+             the old row on its own. A host that reports again re-registers. */}}
+        <form method="POST" action="/hosts/{{.Host.AgentID}}/forget" class="inline"
+              onsubmit="return confirm('Forget this host? It disappears from the Hosts page with its earlier redeploys and project links, and its offline alert clears. Metrics age out with retention. If the agent reports again, the host comes back.')">
+          <button class="ml-2 px-2 py-1 rounded bg-slate-800 text-slate-300 hover:text-rose-400">Forget</button>
+        </form>
+        {{end}}
+        <button class="ml-2 text-slate-400 hover:text-slate-100"
+                onclick="document.getElementById('host-modal-slot').innerHTML=''">&times;</button>
+      </div>
+    </header>
+
+    {{if .Host.ReplacedBy}}
+    <p class="text-xs text-amber-400 mb-3">
+      Replaced by
+      <a class="cursor-pointer underline" hx-get="/hosts/{{.Host.ReplacedBy}}/details?range={{.Range}}" hx-target="#host-modal-slot" hx-swap="innerHTML"><span class="font-mono">{{.SuccessorLabel}}</span></a>
+      at {{.Host.ReplacedAt.UTC.Format "2006-01-02 15:04"}} UTC
+    </p>
+    {{end}}
+
+    {{if .Delta.Show}}
+      {{if .Delta.Baselining}}
+      <p class="text-[11px] text-slate-500 italic mb-4">{{icon "hourglass"}} baselining · {{.Delta.BaselineProgress}}</p>
+      {{else}}
+      <p class="text-[11px] text-slate-400 mb-4">
+        7d Δ ·
+        CPU {{template "_metric_delta" .Delta.CPU}} ·
+        Mem {{template "_metric_delta" .Delta.Mem}} ·
+        Disk {{template "_metric_delta" .Delta.Disk}}
+      </p>
+      {{end}}
+    {{end}}
+
+    <section id="kops-charts" {{.BucketTSAttr}} class="space-y-3 mb-2 relative">
+      {{range .Charts}}
+      <div class="kops-chart" {{.SamplesAttr}} data-label="{{.Label}}" data-unit="{{.Unit}}">
+        <div class="flex items-baseline justify-between text-xs mb-1">
+          <span class="text-slate-300">{{.Label}}</span>
+          <span class="text-slate-500 font-mono">last {{printf "%.1f" .Last}}{{.Unit}} · avg {{printf "%.1f" .Avg}}{{.Unit}} · max {{printf "%.1f" .Max}}{{.Unit}}</span>
+        </div>
+        <div class="kops-chart-svg relative">
+          {{.SVG}}
+          {{/* crosshair: 1px vertical line positioned by JS on mousemove */}}
+          <div class="kops-crosshair"></div>
+        </div>
+      </div>
+      {{end}}
+      {{/* Time axis under all charts. Five evenly-spaced labels including the endpoints. */}}
+      <div class="flex justify-between text-[10px] text-slate-600 font-mono pt-1 border-t border-slate-800/50">
+        {{range .AxisLabels}}<span>{{.}}</span>{{end}}
+      </div>
+      {{if .Markers}}
+      <p class="text-[10px] text-slate-500 font-mono">
+        <span class="text-amber-400">│</span> redeployed{{range $i, $m := .Markers}}{{if $i}},{{end}} <span title="{{$m.Label}}">{{$m.At.UTC.Format "01-02 15:04"}}</span>{{end}} UTC
+      </p>
+      {{end}}
+      {{with .Redeploy}}{{if .Show}}
+      <p class="text-[11px] text-slate-400">
+        since redeploy {{.At.UTC.Format "01-02 15:04"}} —
+        {{range $i, $m := .Metrics}}{{if $i}} · {{end}}{{$m.Label}} <span class="{{if eq (printf "%s" $m.State) "up"}}text-rose-400{{else if eq (printf "%s" $m.State) "down"}}text-emerald-400{{else}}text-slate-300{{end}}">{{printf "%.1f" $m.Before}}→{{printf "%.1f" $m.After}}%</span>{{end}}
+      </p>
+      {{end}}{{end}}
+      {{/* One tooltip shared by all six charts, positioned by JS near the cursor. */}}
+      <div id="kops-tooltip" class="hidden pointer-events-none absolute z-50 text-[11px] font-mono bg-slate-950/95 border border-slate-700 rounded px-2 py-1.5 text-slate-200 shadow-lg whitespace-nowrap"></div>
+    </section>
+
+    <section class="border-t border-slate-800 pt-3">
+      <h3 class="text-xs uppercase tracking-widest text-slate-500 mb-2">Linked projects</h3>
+      <p class="text-[11px] text-slate-500 mb-2">Linked projects see this host in their warroom + Hosts page (display only). Alerts still route to the owner.</p>
+      <div class="flex flex-wrap gap-1.5 items-center text-xs">
+        {{range .LinkedProjects}}
+        <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800">
+          {{.Slug}}
+          <form method="POST" action="/hosts/{{$.Host.AgentID}}/links/{{.ID}}/delete" class="inline">
+            <button class="text-slate-400 hover:text-rose-400" title="unlink">×</button>
+          </form>
+        </span>
+        {{else}}<span class="text-slate-600">No linked projects yet.</span>{{end}}
+        {{if .AvailableProjects}}
+        <form method="POST" action="/hosts/{{.Host.AgentID}}/links" class="inline-flex items-center gap-1 ml-2">
+          <select name="project_id" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs">
+            {{range .AvailableProjects}}<option value="{{.ID}}">{{.Slug}}</option>{{end}}
+          </select>
+          <button class="px-2 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-white text-xs">+ Link</button>
+        </form>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="border-t border-slate-800 pt-3 mt-3">
+      <h3 class="text-xs uppercase tracking-widest text-slate-500 mb-2">Docker containers · CPU (stacked)</h3>
+      {{.ContainerCPU}}
+      <h3 class="text-xs uppercase tracking-widest text-slate-500 mt-3 mb-2">Docker containers · Memory (stacked)</h3>
+      {{.ContainerMem}}
+    </section>
+  </div>
+</div>
+
+<style>
+  /* Sized to the underlying SVG (520x60). The chart wrapper is position:relative
+     so the crosshair pins to the chart's coordinate system, not the modal's. */
+  #kops-host-modal .kops-chart .kops-chart-svg svg { display: block; width: 100%; height: 60px; }
+  #kops-host-modal .kops-crosshair {
+    position: absolute; top: 0; bottom: 0; width: 1px;
+    background: rgba(226, 232, 240, 0.45);
+    pointer-events: none; display: none;
+  }
+  #kops-host-modal .kops-chart.kops-active .kops-crosshair { display: block; }
+</style>
+
+<script>
+(function() {
+  const modal = document.getElementById('kops-host-modal');
+  if (!modal) return;
+  const tip = document.getElementById('kops-tooltip');
+  const wrap = document.getElementById('kops-charts');
+  if (!tip || !wrap) return;
+
+  // Parse the per-bucket Unix timestamps once. We use bucket centers so the
+  // tooltip reads "around 14:32" instead of locking to the bar's left edge.
+  const tsRaw = wrap.getAttribute('data-bucket-ts') || '';
+  const bucketTS = tsRaw ? tsRaw.split(',').map(s => parseInt(s, 10)) : [];
+
+  // Pre-parse each chart's samples + metadata so mousemove stays O(charts).
+  const charts = Array.from(wrap.querySelectorAll('.kops-chart')).map(el => {
+    const raw = el.getAttribute('data-samples') || '';
+    return {
+      el,
+      label: el.getAttribute('data-label') || '',
+      unit:  el.getAttribute('data-unit')  || '',
+      crosshair: el.querySelector('.kops-crosshair'),
+      svgWrap:   el.querySelector('.kops-chart-svg'),
+      samples:   raw ? raw.split(',').map(parseFloat) : [],
+    };
+  });
+
+  // Format a value in the right unit. Bytes/sec auto-scale to k/M/G so the
+  // tooltip stays readable on busy hosts. Percent / load fall back to the raw
+  // number with one decimal.
+  function fmt(v, unit) {
+    if (v === undefined || isNaN(v)) return '—';
+    if (unit === 'B/s') {
+      const abs = Math.abs(v);
+      if (abs >= 1e9) return (v/1e9).toFixed(1) + ' GB/s';
+      if (abs >= 1e6) return (v/1e6).toFixed(1) + ' MB/s';
+      if (abs >= 1e3) return (v/1e3).toFixed(1) + ' kB/s';
+      return v.toFixed(0) + ' B/s';
+    }
+    if (unit === '%') return v.toFixed(1) + '%';
+    return v.toFixed(2);
+  }
+
+  function fmtTS(unix) {
+    if (!unix) return '';
+    const d = new Date(unix * 1000);
+    // YYYY-MM-DD HH:MM:SS in local time, matching the rest of the UI.
+    const pad = n => (n < 10 ? '0' + n : '' + n);
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) +
+           ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  function onMove(e) {
+    // Project mouse-x into bucket index via the FIRST chart's SVG wrapper —
+    // they're all aligned to the same x scale so any of them is authoritative.
+    if (!charts.length || !charts[0].samples.length) return;
+    const ref = charts[0].svgWrap.getBoundingClientRect();
+    const x = e.clientX - ref.left;
+    if (x < 0 || x > ref.width) { onLeave(); return; }
+    const n = charts[0].samples.length;
+    let idx = Math.floor(x / ref.width * n);
+    if (idx < 0) idx = 0;
+    if (idx >= n) idx = n - 1;
+
+    // Move every crosshair to the same x. Use percentage so it survives the
+    // SVG's preserveAspectRatio="none" + 100% width.
+    const xPct = (idx + 0.5) / n * 100;
+    charts.forEach(c => {
+      c.el.classList.add('kops-active');
+      if (c.crosshair) c.crosshair.style.left = xPct + '%';
+    });
+
+    // Build tooltip body: timestamp + one line per metric.
+    const lines = [];
+    if (bucketTS[idx]) lines.push('<div class="text-slate-400">' + fmtTS(bucketTS[idx]) + '</div>');
+    charts.forEach(c => {
+      const v = c.samples[idx];
+      lines.push('<div><span class="text-slate-500">' + c.label + '</span> ' +
+                 '<span class="text-slate-100">' + fmt(v, c.unit) + '</span></div>');
+    });
+    tip.innerHTML = lines.join('');
+    tip.classList.remove('hidden');
+
+    // Position tip just to the right of the cursor; flip to the left if it
+    // would overflow the modal's right edge. The modal panel is the offset
+    // parent (it's position:relative).
+    const modalRef = wrap.offsetParent ? wrap.offsetParent.getBoundingClientRect() : modal.getBoundingClientRect();
+    const localX = e.clientX - modalRef.left + 12;
+    const localY = e.clientY - modalRef.top + 12;
+    const tipW = tip.offsetWidth || 200;
+    const maxX = modalRef.width - tipW - 8;
+    tip.style.left = Math.min(localX, maxX) + 'px';
+    tip.style.top  = localY + 'px';
+  }
+
+  function onLeave() {
+    charts.forEach(c => c.el.classList.remove('kops-active'));
+    tip.classList.add('hidden');
+  }
+
+  wrap.addEventListener('mousemove', onMove);
+  wrap.addEventListener('mouseleave', onLeave);
+
+  // Esc to close the modal. Listener self-removes when the modal is gone so a
+  // future re-open doesn't stack handlers (htmx swaps the slot innerHTML).
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    const slot = document.getElementById('host-modal-slot');
+    if (slot && slot.contains(modal)) {
+      slot.innerHTML = '';
+    }
+    document.removeEventListener('keydown', onKey);
+  }
+  document.addEventListener('keydown', onKey);
+})();
+</script>
+{{end}}
+
+{{/* _metric_delta renders one CPU/Mem/Disk cell in the host modal's 7d Δ line.
+     Receives a metricDelta {State, Pct}. Branches on State so a "no_baseline"
+     metric reads as a dim "—" instead of a misleading "+0.0%". */}}
+{{define "_metric_delta"}}{{if eq (printf "%s" .State) "no_baseline"}}<span class="text-slate-600">—</span>{{else if eq (printf "%s" .State) "baselining"}}<span class="text-slate-500 italic">baselining</span>{{else if eq (printf "%s" .State) "up"}}<span class="text-rose-400">+{{printf "%.1f" .Pct}}%</span>{{else if eq (printf "%s" .State) "down"}}<span class="text-emerald-400">{{printf "%.1f" .Pct}}%</span>{{else}}<span class="text-slate-400">{{if gt .Pct 0.0}}+{{end}}{{printf "%.1f" .Pct}}%</span>{{end}}{{end}}
+
+{{template "base" .}}

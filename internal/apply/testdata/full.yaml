@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../schema.json
+# Every field kissops.yaml accepts, but alerts.notify, which excludes
+# alerts.policy (see config_notify_test.go). Loaded and validated by
+# TestTestdataFull_LoadsAndValidates with APP_URL=https://shop.example.com.
+project: shop
+name: "Shop (production)"
+monitors:
+  uptime:
+    - name: storefront
+      url: ${APP_URL}
+      timeout: 15s
+      expected_status: 200
+      method: HEAD
+      body_contains: "Add to cart"
+    - name: api
+      url: ${APP_URL}/api/health
+  cron:
+    - name: nightly-invoices
+      every: 24h
+      grace: 30m
+backups:
+  - source: postgres-nightly
+    every: 24h
+    grace: 2h
+  - source: uploads-hourly
+    every: 1h
+alerts:
+  policy: Backend on-call
+  routing_keys: [ci, deploy-bot]

@@ -1,0 +1,22 @@
+{
+  "id": "ntfy", "label": "ntfy", "order": 50,
+  "description": "Self-hosted or ntfy.sh topic push.",
+  "docs": "https://docs.ntfy.sh/publish/",
+  "method": "POST",
+  "url_template": "{{.Params.server}}/{{.Params.topic | urlquery}}",
+  "url_fixed": true,
+  "headers": [
+    {"key": "Content-Type", "value": "text/plain; charset=utf-8"},
+    {"key": "Title", "value": "{{printf \"[%s] %s\" .Alert.Severity .Alert.Title}}"},
+    {"key": "Priority", "value": "{{if eq .Alert.Severity \"critical\"}}5{{else}}3{{end}}"},
+    {"key": "Click", "value": "{{.Alert.Link}}"},
+    {"key": "Authorization", "value": "{{if .Params.token}}Bearer {{.Params.token}}{{end}}"}
+  ],
+  "body_template": "{{.Alert.Summary}}",
+  "params": [
+    {"key": "server", "label": "Server", "required": true, "default": "https://ntfy.sh", "placeholder": "https://ntfy.sh"},
+    {"key": "topic", "label": "Topic", "required": true, "placeholder": "kissops-alerts"},
+    {"key": "token", "label": "Access token", "secret": true, "help": "Only needed for a protected topic."}
+  ],
+  "sample": {"server": "https://ntfy.sh", "topic": "kissops/alerts", "token": "tk_sample_ntfy"}
+}

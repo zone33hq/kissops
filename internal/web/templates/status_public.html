@@ -1,0 +1,99 @@
+{{define "title"}}{{.Page.Name}} · Status{{end}}
+{{define "content"}}
+<header class="mb-6 flex items-start justify-between gap-4">
+  <div>
+    {{if .Page.BrandLogoURL}}
+      <img src="{{.Page.BrandLogoURL}}" alt="{{.Page.Name}}" class="h-10 mb-3">
+    {{end}}
+    <h1 class="text-2xl font-semibold tracking-tight">{{.Page.Name}}</h1>
+    {{if .Page.Description}}<p class="text-slate-600 mt-1">{{.Page.Description}}</p>{{end}}
+  </div>
+  <p class="text-xs text-slate-500">Updated {{.UpdatedAt.Format "2006-01-02 15:04 UTC"}}</p>
+</header>
+
+{{if .Banner.Show}}
+<div class="rounded-lg border border-slate-200 px-4 py-3 mb-6 flex items-center gap-3 bg-white">
+  <span class="inline-block w-3 h-3 rounded-full {{.Banner.CSSClass}}"></span>
+  <span class="font-medium">{{.Banner.Label}}</span>
+</div>
+{{else}}
+<div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 mb-6 flex items-center gap-3">
+  <span class="inline-block w-3 h-3 rounded-full bg-emerald-500"></span>
+  <span class="font-medium text-emerald-900">All systems operational</span>
+</div>
+{{end}}
+
+<section class="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+{{range .Components}}
+  <div class="px-4 py-3">
+    <div class="flex items-center justify-between gap-4">
+      <div>
+        <p class="font-medium">{{.Name}}</p>
+        {{if .Description}}<p class="text-xs text-slate-500 mt-0.5">{{.Description}}</p>{{end}}
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="inline-block w-2.5 h-2.5 rounded-full {{.StatusClass}}"></span>
+        <span class="text-sm text-slate-700">{{.StatusLabel}}</span>
+      </div>
+    </div>
+
+    {{/* D1: three numbers, no hover required — the percentage, the downtime
+         in a unit the reader already owns, and the exact mean latency. */}}
+    {{if .ShowUptime90}}
+    <div class="mt-2 flex flex-wrap justify-end items-baseline gap-x-5 gap-y-1"
+         title="Measured over the last 90 days{{if .SLOTarget}} · target {{.SLOTarget}}{{end}}">
+      <span class="text-sm font-medium tabular-nums text-slate-900">{{.Uptime90}}</span>
+      <span class="text-sm font-medium tabular-nums text-slate-900">{{.DowntimeCaption}}</span>
+      {{if .AvgLatency}}<span class="text-sm font-medium tabular-nums text-slate-900">{{.AvgLatency}}</span>{{end}}
+    </div>
+    {{else if .HeartbeatCaption}}
+    {{/* D3: cron fails by silence — no percentage is honest for it. */}}
+    <div class="mt-2 text-right text-sm text-slate-500">{{.HeartbeatCaption}}</div>
+    {{end}}
+
+    {{if .History}}
+    <div class="mt-3 flex gap-px h-6" title="Last 90 days">
+    {{range .History}}
+      <div class="flex-1 rounded-sm
+        {{if eq .Status "ok"}}bg-emerald-500
+        {{else if eq .Status "mixed"}}bg-amber-400
+        {{else if eq .Status "fail"}}bg-rose-500
+        {{else}}bg-slate-200{{end}}"
+        title="{{.Tooltip}}"></div>
+    {{end}}
+    </div>
+    {{/* D2: a second sparkline, daily average latency — answers "is it
+         getting slower?", which no single number can. */}}
+    {{if .LatencySparkline}}
+    <svg viewBox="0 0 180 24" preserveAspectRatio="none" class="w-full h-5 mt-1 stroke-indigo-400 fill-none" aria-label="90-day daily average latency">
+      <polyline points="{{.LatencySparkline}}" stroke-width="1.5"></polyline>
+    </svg>
+    {{end}}
+    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+      <span>90 days ago</span>
+      {{if .ShowUptime90}}<span class="tabular-nums">{{.Samples90}}{{if .Excluded90}} · {{.Excluded90}}{{end}}{{if .BudgetLeft}} · {{.BudgetLeft}}{{end}}</span>{{end}}
+      <span>today</span>
+    </div>
+    {{end}}
+  </div>
+{{else}}
+  <div class="px-4 py-6 text-slate-500 text-sm">No components configured yet.</div>
+{{end}}
+</section>
+
+{{if .ShowMethod}}
+<p class="mt-4 text-[11px] text-slate-500 leading-relaxed">
+  How this is measured: each component is checked on a schedule from one location.
+  Failures of our own monitoring are excluded and counted separately; declared
+  maintenance windows are excluded and shown. Percentages are rounded down.
+</p>
+{{end}}
+
+<footer class="mt-8 text-xs text-slate-400 flex items-center justify-between">
+  <a href="/status/{{.Page.Slug}}-{{.Page.PublicToken}}/feed.atom" class="hover:text-slate-600">RSS / Atom</a>
+  {{if not .Page.BrandLogoURL}}
+  <a href="https://kissops.io/" class="hover:text-slate-600">Powered by KissOPS</a>
+  {{end}}
+</footer>
+{{end}}
+{{template "base_public" .}}

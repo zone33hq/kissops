@@ -1,0 +1,9 @@
+{
+  "id": "mattermost", "label": "Mattermost", "order": 80,
+  "description": "Paste an Incoming Webhook URL.",
+  "docs": "https://developers.mattermost.com/integrate/webhooks/incoming/",
+  "method": "POST",
+  "headers": [{"key": "Content-Type", "value": "application/json"}],
+  "body_template": "{\"text\": {{printf \"**[%s]** %s\\n%s\\n%s\" .Alert.Severity .Alert.Title .Alert.Summary .Alert.Link | json}}}",
+  "hint": "Paste an Incoming Webhook URL from Mattermost (Integrations → Incoming Webhooks)."
+}

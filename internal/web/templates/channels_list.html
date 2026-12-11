@@ -1,0 +1,229 @@
+{{define "title"}}Channels · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <h1 class="text-2xl font-semibold mb-3">Notification channels</h1>
+  <p class="text-xs text-slate-400 mb-4">
+    Add channels here, then assign them to escalation policies via the
+    <a href="/policies" class="underline text-slate-300">Policies</a> page.
+  </p>
+
+  <h2 class="text-sm font-medium text-slate-300 mb-2">Add a channel</h2>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+    {{range .Presets}}
+    {{template "channel_kind_card" (dict "Kind" "webhook" "Preset" .ID "Label" .Label "Desc" .Description "Disabled" false)}}
+    {{end}}
+    {{template "channel_kind_card" (dict "Kind" "email" "Preset" "" "Label" "Email" "Desc" "Send via SMTP to any address." "Disabled" false)}}
+    {{template "channel_kind_card" (dict "Kind" "sms" "Preset" "" "Label" "SMS" "Desc" "Managed by KissOPS via OVH SMS Gateway." "Disabled" (not .CanTelco))}}
+    {{template "channel_kind_card" (dict "Kind" "voice" "Preset" "" "Label" "Voice call" "Desc" "Managed by KissOPS via 46elks. TTS plays severity + title." "Disabled" (not .CanTelco))}}
+  </div>
+
+  <div id="channel-form" class="mb-6"></div>
+
+  {{if .CreatedID}}
+  <div id="channel-created" class="mb-4 border border-emerald-900/50 bg-emerald-950/20 rounded p-3 flex flex-wrap items-center gap-3 text-sm">
+    <span class="text-emerald-200">Channel <b>{{.CreatedName}}</b> added.</span>
+    <button class="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white"
+            hx-post="/channels/{{.CreatedID}}/test" hx-target="#channel-test-toast" hx-swap="outerHTML">Send test</button>
+    <span class="text-xs text-slate-400">Sends a sample alert so you can see it land.</span>
+  </div>
+  {{end}}
+
+  <h2 class="text-sm font-medium text-slate-300 mb-2">Channels</h2>
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Name</th>
+        <th class="py-2 pr-3">Kind</th>
+        <th class="py-2 pr-3">Destination</th>
+        <th class="py-2 pr-3">Used in</th>
+        <th class="py-2 pr-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Channels}}
+      <tr class="border-b border-slate-900 align-top">
+        <td class="py-2 pr-3">{{.Name}}</td>
+        <td class="py-2 pr-3 text-slate-400">
+          {{.Kind}}{{if .PresetLabel}} <span class="text-slate-500">· {{.PresetLabel}}</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 font-mono text-xs break-all text-slate-400">{{.Destination}}</td>
+        <td class="py-2 pr-3">
+          {{if gt .UsedInPolicies 0}}
+            <a href="/policies" class="text-slate-300 text-xs">{{.UsedInPolicies}}</a>
+          {{else}}
+            <span class="text-slate-500 text-xs">—</span>
+          {{end}}
+        </td>
+        <td class="py-2 pr-3 whitespace-nowrap">
+          <button class="text-xs text-slate-300 hover:text-slate-100 underline mr-3"
+                  hx-post="/channels/{{.ID}}/test"
+                  hx-target="#channel-test-toast"
+                  hx-swap="outerHTML">Send test</button>
+          <form method="POST" action="/channels/{{.ID}}/delete" class="inline"
+                onsubmit="return confirm({{if gt .UsedInPolicies 0}}'This channel is referenced by {{.UsedInPolicies}} policy(ies). Delete anyway?'{{else}}'Delete this channel?'{{end}})">
+            <button class="text-rose-400 hover:text-rose-300 text-xs">delete</button>
+          </form>
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5" class="text-slate-500 py-4">No channels yet.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+
+  <div id="channel-test-toast" class="text-xs mt-3"></div>
+</section>
+{{end}}
+
+{{/*
+  Kind card — clickable tile that loads the matching add-channel form via HTMX.
+  Disabled tiles (e.g. SMS on a non-Agency org) render with a muted look and
+  show an "Agency plan" badge instead of being interactive.
+*/}}
+{{define "channel_kind_card"}}
+  {{if .Disabled}}
+    <div class="border border-slate-800 rounded p-3 bg-slate-900/30 opacity-60 cursor-not-allowed">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-medium text-slate-300">{{.Label}}</span>
+        <span class="text-[10px] uppercase tracking-wide text-amber-300 border border-amber-300/40 rounded px-1.5 py-0.5">Agency plan</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">{{.Desc}}</p>
+    </div>
+  {{else}}
+    <button type="button"
+            class="text-left border border-slate-800 hover:border-indigo-500 hover:bg-slate-900 rounded p-3 transition"
+            hx-get="/channels/new?kind={{.Kind}}{{if .Preset}}&amp;preset={{.Preset}}{{end}}"
+            hx-target="#channel-form"
+            hx-swap="innerHTML">
+      <span class="text-sm font-medium text-slate-200">{{.Label}}</span>
+      <p class="text-xs text-slate-400 mt-1">{{.Desc}}</p>
+    </button>
+  {{end}}
+{{end}}
+
+{{/*
+  channels_form_simple — Email / SMS / Voice. One-field form (recipient).
+  Data: Kind, KindLabel, FieldLabel, FieldName, FieldPlaceholder, Notice.
+*/}}
+{{define "channels_form_simple"}}
+<form method="POST" action="/channels"
+      class="bg-slate-900 border border-slate-800 rounded p-3 flex flex-wrap gap-2 items-end">
+  <input type="hidden" name="kind" value="{{.Kind}}">
+  <label class="flex flex-col text-xs text-slate-400">Name
+    <input name="name" required placeholder="{{.KindLabel}} — ops"
+           class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+  </label>
+  <label class="flex flex-col text-xs text-slate-400">{{.FieldLabel}}
+    <input name="{{.FieldName}}" required placeholder="{{.FieldPlaceholder}}"
+           class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-64">
+  </label>
+  <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded">Add {{.KindLabel}} channel</button>
+  {{if .Notice}}
+    <p class="basis-full text-xs text-amber-300/80 mt-1">{{.Notice}}</p>
+  {{end}}
+</form>
+{{end}}
+
+{{/*
+  channels_form_webhook — Name + URL, with the templated fields tucked under
+  Advanced. Data: PresetID, PresetLabel, Method, URLTemplate, Headers,
+  BodyTemplate, Hint.
+*/}}
+{{define "channels_form_webhook"}}
+<form method="POST" action="/channels"
+      class="bg-slate-900 border border-slate-800 rounded p-3 space-y-3 text-xs">
+  <input type="hidden" name="kind" value="webhook">
+  <input type="hidden" name="preset_id" value="{{.PresetID}}">
+  <div class="grid grid-cols-1 md:grid-cols-[1fr_3fr_auto] gap-2 items-end">
+    <label class="flex flex-col text-slate-400">Name
+      <input name="name" required placeholder="{{.PresetLabel}} — ops" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+    </label>
+    {{if not .URLFixed}}
+    <label class="flex flex-col text-slate-400">{{if eq .PresetID "custom"}}URL{{else}}{{.PresetLabel}} webhook URL{{end}}
+      <input name="url_template" required value="{{.URLTemplate}}" placeholder="https://hooks.example.com/…" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono">
+    </label>
+    {{end}}
+    <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-white">Add {{.PresetLabel}} channel</button>
+  </div>
+  {{if .Hint}}<p class="text-slate-500">{{.Hint}}</p>{{end}}
+
+  {{if .Params}}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+    {{range .Params}}
+    <label class="flex flex-col text-slate-400">{{.Label}}{{if .Required}} *{{end}}
+      <input name="param_{{.Key}}" {{if .Secret}}type="password" autocomplete="off"{{end}}
+             value="{{.Default}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}}
+             class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      {{if .Help}}<span class="text-slate-500">{{.Help}}</span>{{end}}
+    </label>
+    {{end}}
+  </div>
+  {{end}}
+  {{if .Docs}}<p class="text-slate-500"><a href="{{.Docs}}" target="_blank" rel="noopener" class="underline">Setup guide</a></p>{{end}}
+
+  <details class="text-slate-400" {{if eq .PresetID "custom"}}open{{end}}>
+    <summary class="cursor-pointer text-slate-500 hover:text-slate-300">Advanced</summary>
+    {{template "channels_form_webhook_fields" .}}
+    <details class="mt-2">
+      <summary class="cursor-pointer">Template reference</summary>
+      <div class="mt-2 space-y-1 pl-3">
+        <p>Available data: <code>.Alert.Title</code>, <code>.Alert.Summary</code>, <code>.Alert.Severity</code>, <code>.Alert.Link</code>, <code>.Alert.Project</code>, <code>.Alert.Host</code>, <code>.Alert.ID</code>, <code>.Channel.Name</code>.</p>
+        <p>Pipes: <code>urlquery</code>, <code>json</code>, <code>htmlescape</code>.</p>
+      </div>
+    </details>
+  </details>
+</form>
+{{end}}
+
+{{/*
+  channels_form_webhook_fields — just the method/url/headers/body block.
+  Swapped by the preset dropdown to prefill new defaults. Same Data shape as
+  the parent form (Method, URLTemplate, Headers, BodyTemplate, Hint).
+*/}}
+{{define "channels_form_webhook_fields"}}
+<div class="space-y-2">
+  <div class="flex gap-2 items-end">
+    <label class="flex flex-col text-xs text-slate-400">Method
+      <select name="method" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        {{$m := .Method}}
+        <option value="POST" {{if eq $m "POST"}}selected{{end}}>POST</option>
+        <option value="GET"  {{if eq $m "GET"}}selected{{end}}>GET</option>
+        <option value="PUT"  {{if eq $m "PUT"}}selected{{end}}>PUT</option>
+      </select>
+    </label>
+  </div>
+
+  <div>
+    <span class="text-xs text-slate-400 block mb-1">Headers</span>
+    <div id="webhook-headers" class="space-y-1">
+      {{range .Headers}}
+        <div class="flex gap-2">
+          <input name="header_key" value="{{.Key}}" placeholder="Header"
+                 class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-48 font-mono text-xs">
+          <input name="header_value" value="{{.Value}}" placeholder="Value (templatable)"
+                 class="bg-slate-950 border border-slate-700 rounded px-2 py-1 flex-1 font-mono text-xs">
+          <button type="button" class="text-xs text-slate-500 hover:text-rose-300"
+                  onclick="this.parentElement.remove()">remove</button>
+        </div>
+      {{end}}
+      <div class="flex gap-2">
+        <input name="header_key" placeholder="Header"
+               class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-48 font-mono text-xs">
+        <input name="header_value" placeholder="Value (templatable)"
+               class="bg-slate-950 border border-slate-700 rounded px-2 py-1 flex-1 font-mono text-xs">
+        <button type="button" class="text-xs text-slate-500 hover:text-rose-300"
+                onclick="this.parentElement.remove()">remove</button>
+      </div>
+    </div>
+    <button type="button" class="text-xs text-indigo-400 hover:text-indigo-300 mt-1"
+            onclick="(function(b){var t=b.previousElementSibling.lastElementChild.cloneNode(true);t.querySelectorAll('input').forEach(function(i){i.value='';});b.previousElementSibling.appendChild(t);})(this)">+ Add header</button>
+  </div>
+
+  <label class="flex flex-col text-xs text-slate-400">Body (templatable)
+    <textarea name="body_template" rows="4"
+              class="bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono text-xs">{{.BodyTemplate}}</textarea>
+  </label>
+</div>
+{{end}}
+
+{{template "base" .}}

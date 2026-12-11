@@ -1,0 +1,25 @@
+-- 0055_pings_days_default_7.sql
+--
+-- Since 0051, ping_rollup_daily carries the per-(org, monitor, day) uptime
+-- and latency aggregates that the 90-day SLA figure, the status page history
+-- bar and the monitors list all read, kept for PingRollupDays (default 400).
+-- Raw ping_events is now only needed for the 24h latency sparkline, the
+-- 3-sample damping rule (RecentPings) and current state (LastPing) — all
+-- three look back hours, not weeks. So the raw-ping default drops from 14
+-- days to 7, halving the biggest table on a
+-- busy instance and the daily prune with it.
+--
+-- domain.DefaultSelfHosted only sets this for orgs created from here on —
+-- every existing instance has a persisted retention_policies.pings_days = 14
+-- row that would otherwise keep the old value forever. This backfill moves
+-- it, but ONLY for rows still sitting at the old default:
+--
+--   UPDATE ... WHERE pings_days = 14
+--
+-- There is no way to tell "never touched this field" apart from "deliberately
+-- chose 14" — both look identical in the row. We accept that an admin who
+-- picked 14 on purpose gets moved to 7 along with everyone who never looked
+-- at the setting; the alternative is every existing instance staying on the
+-- pre-rollup default forever. A value other than 14 (30, 3, ...) is an
+-- unambiguous deliberate choice and is left alone.
+UPDATE retention_policies SET pings_days = 7 WHERE pings_days = 14;

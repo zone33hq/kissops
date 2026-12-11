@@ -1,0 +1,183 @@
+{{define "title"}}{{.Project.Name}} · Warroom · KissOPS{{end}}
+{{define "content"}}
+<nav class="mb-4 flex items-center gap-2 text-xs text-slate-400">
+  <a href="/projects" class="hover:text-slate-200">Projects</a>
+  <span>›</span>
+  <a href="/projects/{{.Project.ID}}" class="hover:text-slate-200">{{.Project.Name}}</a>
+  <span>›</span>
+  <span class="text-slate-200">Warroom</span>
+</nav>
+
+{{if .Baselining}}
+<div class="mb-4 border border-slate-800 bg-slate-900/40 text-slate-300 px-4 py-2 rounded text-xs flex items-center gap-2">
+  <span>{{icon "hourglass"}}</span>
+  <span>Baselining in progress · <span class="font-mono text-slate-200">{{.BaselineProgress}}</span> · week-over-week regression detection unlocks {{.BaselinedAt.Format "Jan 2"}}.</span>
+</div>
+{{end}}
+
+{{/* ---------- HEALTH HEADER ---------- */}}
+<section class="mb-6 rounded border p-5
+  {{if eq .HeaderKind "ok"}}border-emerald-900/50 bg-emerald-950/20{{end}}
+  {{if eq .HeaderKind "warn"}}border-amber-900/60 bg-amber-950/20{{end}}
+  {{if eq .HeaderKind "crit"}}border-rose-900/60 bg-rose-950/30{{end}}
+  {{if eq .HeaderKind "setup"}}border-slate-800 bg-slate-950/40{{end}}">
+  <div class="flex items-center gap-3">
+    <span class="h-2.5 w-2.5 rounded-full
+      {{if eq .HeaderKind "ok"}}bg-emerald-400{{end}}
+      {{if eq .HeaderKind "warn"}}bg-amber-400{{end}}
+      {{if eq .HeaderKind "crit"}}bg-rose-400 animate-pulse{{end}}
+      {{if eq .HeaderKind "setup"}}bg-slate-500{{end}}"></span>
+    <h1 class="text-xl font-semibold tracking-wide uppercase
+      {{if eq .HeaderKind "ok"}}text-emerald-200{{end}}
+      {{if eq .HeaderKind "warn"}}text-amber-200{{end}}
+      {{if eq .HeaderKind "crit"}}text-rose-200{{end}}
+      {{if eq .HeaderKind "setup"}}text-slate-300{{end}}">{{.HeaderLabel}}</h1>
+    <span class="ml-auto text-[11px] text-slate-500 font-mono">{{.Project.Slug}} · {{.Now.Format "2006-01-02 15:04 MST"}}</span>
+  </div>
+  <p class="mt-1 text-sm text-slate-300">{{.HeaderSubtitle}}</p>
+  <div class="mt-3 flex items-center gap-3 text-xs">
+    <a href="/projects/{{.Project.ID}}/digest" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">{{icon "newspaper"}} Weekly digest</a>
+    {{with .StatusPageURL}}<a href="{{.}}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" data-status-page-link>{{icon "globe"}} Status page ↗</a>{{end}}
+    {{if and .Project.SnoozedUntil (gt .Project.SnoozedUntil.Unix .Now.Unix)}}
+      <span class="px-2 py-1 rounded bg-amber-900/40 text-amber-200">
+        {{icon "bell-off"}} Alerts snoozed until {{.Project.SnoozedUntil.Format "15:04 MST"}}
+      </span>
+      <form method="POST" action="/projects/{{.Project.ID}}/snooze/cancel" class="inline">
+        <button class="text-slate-400 hover:text-slate-100 underline">Cancel snooze</button>
+      </form>
+    {{else}}
+      <details class="dropdown relative">
+        <summary class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">{{icon "bell-off"}} Snooze alerts</summary>
+        <div class="absolute left-0 top-full mt-1 w-56 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 p-2">
+          <p class="text-[10px] text-slate-500 mb-1">Suppress notifications for this project. Alerts still recorded.</p>
+          {{range $d := mkslice "30m" "1h" "2h"}}
+          <form method="POST" action="/projects/{{$.Project.ID}}/snooze" class="block">
+            <input type="hidden" name="duration" value="{{$d}}">
+            <button class="w-full text-left px-2 py-1 hover:bg-slate-800 rounded text-slate-200">Snooze {{$d}}</button>
+          </form>
+          {{end}}
+        </div>
+      </details>
+    {{end}}
+  </div>
+</section>
+
+{{/* ---------- ON-CALL ROTATION WIDGET ---------- */}}
+{{if .Rotations}}
+<section class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+  {{range .Rotations}}
+  <article class="border border-indigo-900/50 bg-indigo-950/20 rounded p-4">
+    <header class="flex items-start justify-between gap-2 mb-2">
+      <h3 class="text-sm font-semibold text-indigo-200">{{icon "radio"}} On call · <a href="/rotations/{{.ID}}" class="hover:text-indigo-100">{{.Name}}</a></h3>
+      <span class="text-[10px] font-mono uppercase tracking-widest text-indigo-300">{{.Cadence}}</span>
+    </header>
+    <p class="text-lg font-medium text-slate-100">
+      {{if .PrimaryEmail}}{{.PrimaryEmail}}{{else}}<span class="text-slate-600">— no one on call —</span>{{end}}
+    </p>
+    <p class="text-[11px] text-slate-500 mt-1">
+      next handoff {{.NextHandoffLocal}}
+    </p>
+    {{if .OverrideEndsLocal}}
+    <p class="text-[11px] text-amber-300 mt-1">{{icon "repeat"}} Override until {{.OverrideEndsLocal}}</p>
+    <form method="POST" action="/rotations/{{.ID}}/overrides/{{.OverrideID}}/cancel" class="mt-2">
+      <button class="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Cancel override</button>
+    </form>
+    {{else}}
+    <form method="POST" action="/rotations/{{.ID}}/take-pager" class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+      <input type="hidden" name="duration_kind" value="until_handoff">
+      <button class="px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white">Take the pager</button>
+      <span class="text-slate-500">until next handoff</span>
+    </form>
+    {{end}}
+
+    {{if .Round}}
+    <details class="mt-3 border-t border-indigo-900/30 pt-2">
+      <summary class="cursor-pointer text-[11px] text-indigo-300 hover:text-indigo-100 list-none flex items-center gap-1">
+        <span class="text-xs">{{icon "calendar"}}</span>
+        <span class="underline-offset-2 hover:underline">When am I next? · upcoming round</span>
+      </summary>
+      <p class="mt-2 text-[10px] text-slate-500 italic">{{.HandoffHeader}}</p>
+      <ol class="mt-1 space-y-1 text-[11px]">
+        {{range .Round}}
+        <li class="flex items-center gap-2 {{if .IsCurrent}}text-indigo-200{{else}}text-slate-300{{end}}">
+          <span class="font-mono text-slate-500 shrink-0 w-28">{{.DateRange}}</span>
+          <span class="truncate flex-1 min-w-0">{{.Email}}</span>
+          {{if .IsCurrent}}<span class="text-[9px] px-1 py-0.5 rounded bg-indigo-900/60 text-indigo-200 shrink-0">NOW</span>{{end}}
+        </li>
+        {{end}}
+      </ol>
+    </details>
+    {{end}}
+  </article>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- 6-CARD STATUS GRID ---------- */}}
+<section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
+  {{range .Cards}}
+  <article class="rounded border bg-slate-900/60 p-4 flex flex-col
+    {{if eq .BadgeKind "ok"}}border-slate-800{{end}}
+    {{if eq .BadgeKind "warn"}}border-amber-900/60{{end}}
+    {{if eq .BadgeKind "crit"}}border-rose-900/60{{end}}
+    {{if eq .BadgeKind "setup"}}border-slate-800 bg-slate-950/40{{end}}">
+    <header class="flex items-start justify-between gap-2 mb-3">
+      <h3 class="text-sm font-semibold text-slate-200">{{icon .Icon}} {{.Title}}</h3>
+      <span class="shrink-0 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded
+        {{if eq .BadgeKind "ok"}}bg-emerald-900/40 text-emerald-300{{end}}
+        {{if eq .BadgeKind "warn"}}bg-amber-900/40 text-amber-300{{end}}
+        {{if eq .BadgeKind "crit"}}bg-rose-900/40 text-rose-300{{end}}
+        {{if eq .BadgeKind "setup"}}bg-slate-800 text-slate-400{{end}}">{{.BadgeLabel}}</span>
+    </header>
+
+    <div class="text-lg font-mono text-slate-100 leading-snug">{{.Primary}}</div>
+    {{if .Secondary}}<div class="mt-1 text-xs text-slate-400">{{.Secondary}}</div>{{end}}
+
+    {{if eq .BadgeKind "setup"}}
+      {{if .SetupHint}}<p class="mt-3 text-xs text-slate-400 leading-relaxed">{{.SetupHint}}</p>{{end}}
+    {{end}}
+
+    {{if .Mock}}
+      <p class="mt-3 text-[10px] uppercase tracking-widest text-amber-400/70">install the agent on this host to populate</p>
+    {{end}}
+
+    {{if .CTALabel}}
+      <a href="{{.CTAURL}}" class="mt-3 inline-block text-xs text-indigo-400 hover:text-indigo-300">{{.CTALabel}} →</a>
+    {{end}}
+  </article>
+  {{end}}
+</section>
+
+{{/* ---------- UNIFIED TIMELINE ---------- */}}
+<section class="rounded border border-slate-800 bg-slate-900/40">
+  <header class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+    <h2 class="text-sm font-semibold tracking-wide uppercase text-slate-200">Timeline · last 24 h</h2>
+    <div class="text-[10px] uppercase tracking-widest text-slate-500 flex items-center gap-3">
+      <span><span class="inline-block h-1.5 w-1.5 rounded-full bg-rose-400 mr-1"></span>error</span>
+      <span><span class="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 mr-1"></span>alert</span>
+      <span><span class="inline-block h-1.5 w-1.5 rounded-full bg-sky-400 mr-1"></span>uptime</span>
+      <span><span class="inline-block h-1.5 w-1.5 rounded-full bg-indigo-400 mr-1"></span>deploy</span>
+    </div>
+  </header>
+  <ul class="divide-y divide-slate-800/60 text-sm font-mono">
+    {{range .Timeline}}
+      <li class="px-4 py-2 flex items-start gap-4">
+        <time class="text-slate-500 shrink-0 w-36 tabular-nums">{{.At.Format "2006-01-02 15:04:05"}}</time>
+        <span class="shrink-0 text-[10px] uppercase tracking-widest mt-0.5 w-14
+          {{if eq .Kind "error"}}text-rose-300{{end}}
+          {{if eq .Kind "alert"}}text-amber-300{{end}}
+          {{if eq .Kind "uptime"}}{{if .Active}}text-sky-300{{else}}text-slate-300{{end}}{{end}}
+          {{if eq .Kind "deploy"}}text-indigo-300{{end}}
+          {{if eq .Kind "log"}}text-slate-400{{end}}">{{.Kind}}</span>
+        <span class="text-slate-200 break-all">{{.Message}}</span>
+      </li>
+    {{else}}
+      <li class="px-4 py-8 text-center text-sm text-slate-500">Nothing in the last 24 h — quiet is good.</li>
+    {{end}}
+  </ul>
+  <footer class="px-4 py-2 text-[11px] text-slate-500 border-t border-slate-800">
+    Deploy markers come from <code class="font-mono text-slate-400">POST /v1/deploys</code> and from <code class="font-mono text-slate-400">release</code> on incoming error events.
+  </footer>
+</section>
+{{end}}
+{{template "base" .}}

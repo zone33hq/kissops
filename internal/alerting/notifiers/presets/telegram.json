@@ -1,0 +1,13 @@
+{
+  "id": "telegram", "label": "Telegram", "order": 40,
+  "description": "Bot token and chat id.",
+  "docs": "https://core.telegram.org/bots/api#sendmessage",
+  "method": "GET",
+  "url_template": "https://api.telegram.org/bot{{.Params.token}}/sendMessage?chat_id={{.Params.chat_id | urlquery}}&text={{printf \"[%s] %s — %s\" .Alert.Severity .Alert.Title .Alert.Link | urlquery}}",
+  "url_fixed": true,
+  "params": [
+    {"key": "token", "label": "Bot token", "secret": true, "required": true, "placeholder": "123456:ABC-DEF…", "help": "From @BotFather."},
+    {"key": "chat_id", "label": "Chat id", "required": true, "placeholder": "-1001234567890"}
+  ],
+  "sample": {"token": "123:sample", "chat_id": "-100123"}
+}

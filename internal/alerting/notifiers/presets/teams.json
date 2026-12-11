@@ -1,0 +1,9 @@
+{
+  "id": "teams", "label": "Microsoft Teams", "order": 30,
+  "description": "Paste an Incoming Webhook connector URL.",
+  "docs": "https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook",
+  "method": "POST",
+  "headers": [{"key": "Content-Type", "value": "application/json"}],
+  "body_template": "{\"@type\":\"MessageCard\",\"@context\":\"https://schema.org/extensions\",\"summary\":{{.Alert.Title | json}},\"title\":{{printf \"[%s] %s\" .Alert.Severity .Alert.Title | json}},\"text\":{{.Alert.Summary | json}}}",
+  "hint": "Use an Incoming Webhook connector URL from the Teams channel."
+}

@@ -1,0 +1,12 @@
+{% extends "shop/_base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<div class="crumb"><a href="/">Home</a> · <a href="/products/">Shop</a> · {{ product.name }}</div>
+<h1>{{ product.name }}</h1>
+<p class="price">€{{ product.price_cents|slice:":-2" }}.{{ product.price_cents|slice:"-2:" }}</p>
+<p>{{ product.description }}</p>
+<p class="muted">{{ product.category }} · {% if product.stock %}{{ product.stock }} left{% else %}sold out{% endif %}</p>
+<form action="/checkout/" method="get">
+  <button type="submit">Buy now</button>
+</form>
+{% endblock %}

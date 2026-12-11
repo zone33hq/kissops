@@ -1,0 +1,142 @@
+{{define "title"}}Members · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <h1 class="text-2xl font-semibold mb-3">Members</h1>
+
+  <p class="text-sm text-slate-400 mb-4">
+    Agencies: one org, one project per client. Create a project per client and
+    invite that client's staff as a <strong>viewer</strong> scoped to their
+    project only (set their scope below) — they see their project, nothing
+    else.
+    {{if .SaaS}}
+    The org switcher (top of the page, if you belong to more than one org) is
+    for people who work across orgs themselves — it is not the per-client
+    mechanism.
+    {{end}}
+  </p>
+
+  {{if .FlashInvited}}
+    <div class="bg-emerald-900/30 border border-emerald-700 text-emerald-200 rounded px-3 py-2 mb-4 text-sm">
+      Invitation sent to <strong>{{.FlashInvited}}</strong>.
+    </div>
+  {{end}}
+
+  {{if .FlashResent}}
+    <div class="bg-emerald-900/30 border border-emerald-700 text-emerald-200 rounded px-3 py-2 mb-4 text-sm">
+      Invitation resent to <strong>{{.FlashResent}}</strong>.
+    </div>
+  {{end}}
+
+  <!-- Members table -->
+  <table class="w-full text-sm mb-6">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Email</th>
+        <th class="py-2 pr-3">Role</th>
+        <th class="py-2 pr-3">Projects</th>
+        <th class="py-2 pr-3">Joined</th>
+        <th class="py-2 pr-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Members}}
+        <tr class="border-b border-slate-900 align-top">
+          <td class="py-2 pr-3">{{.Email}}</td>
+          <td class="py-2 pr-3 text-slate-400">{{.Role}}</td>
+          <td class="py-2 pr-3">
+            {{if not .Scopable}}
+              <span class="text-slate-500 text-xs">all projects &middot; runs the org</span>
+            {{else if not $.CanManage}}
+              {{if .Scope}}<span class="text-amber-300 text-xs">{{len .Scope}} project(s)</span>
+              {{else}}<span class="text-slate-500 text-xs">all projects</span>{{end}}
+            {{else}}
+              <details class="dropdown relative">
+                <summary class="text-xs text-slate-300 hover:text-slate-100 cursor-pointer">
+                  {{if .Scope}}{{len .Scope}} project{{if ne (len .Scope) 1}}s{{end}}{{else}}all projects{{end}} · edit
+                </summary>
+                <form method="POST" action="/members/{{.UserID}}/scope"
+                      class="absolute left-0 top-full mt-1 w-64 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 p-2 space-y-1">
+                  {{$m := .}}
+                  {{range $.AllProjects}}
+                  <label class="flex items-center gap-2 text-xs text-slate-300">
+                    <input type="checkbox" name="project_id" value="{{.ID}}" {{if index $m.Scope .ID}}checked{{end}}>
+                    {{.Name}}
+                  </label>
+                  {{end}}
+                  <p class="text-[10px] text-slate-500">None ticked means every project.</p>
+                  <button class="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white">Save</button>
+                </form>
+              </details>
+            {{end}}
+          </td>
+          <td class="py-2 pr-3 text-slate-400">{{.JoinedAt.Format "2006-01-02"}}</td>
+          <td class="py-2 pr-3">
+            {{if .IsYou}}<span class="text-slate-500 text-xs">(you)</span>
+            {{else if $.CanManage}}
+              <form method="POST" action="/members/{{.UserID}}/remove" onsubmit="return confirm({{.RemoveConfirm}})">
+                <button class="text-rose-400 hover:text-rose-300 text-xs">remove</button>
+              </form>
+            {{end}}
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="5" class="text-slate-500 py-4">No members yet.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+
+  <!-- Pending (hidden when empty) -->
+  {{if .Pending}}
+    <h2 class="text-lg font-semibold mb-2 mt-6">Pending invitations</h2>
+    <table class="w-full text-sm mb-6">
+      <thead>
+        <tr class="text-slate-400 text-left border-b border-slate-800">
+          <th class="py-2 pr-3">Email</th>
+          <th class="py-2 pr-3">Role</th>
+          <th class="py-2 pr-3">Expires in</th>
+          <th class="py-2 pr-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Pending}}
+          <tr class="border-b border-slate-900 align-top">
+            <td class="py-2 pr-3">{{.Email}}</td>
+            <td class="py-2 pr-3 text-slate-400">{{.Role}}</td>
+            <td class="py-2 pr-3 text-slate-400">{{.ExpiresIn}}</td>
+            <td class="py-2 pr-3">
+              {{if $.CanManage}}
+                <form method="POST" action="/invitations/{{.ID}}/resend" class="inline">
+                  <button class="text-indigo-300 hover:text-indigo-200 text-xs">resend</button>
+                </form>
+                <form method="POST" action="/invitations/{{.ID}}/revoke" class="inline ml-2" onsubmit="return confirm('Revoke this invitation?')">
+                  <button class="text-rose-400 hover:text-rose-300 text-xs">revoke</button>
+                </form>
+              {{end}}
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{end}}
+
+  <!-- Invite form -->
+  {{if .CanManage}}
+    <h2 class="text-lg font-semibold mb-2 mt-6">Invite a new member</h2>
+    <form method="POST" action="/members/invite" class="bg-slate-900 border border-slate-800 rounded p-3 flex flex-wrap gap-2 items-end">
+      <label class="flex flex-col text-xs text-slate-400">Email
+        <input type="email" name="email" required placeholder="alice@acme.com"
+               class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-64">
+      </label>
+      <label class="flex flex-col text-xs text-slate-400">Role
+        <select name="role" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+          <option value="responder">responder</option>
+          <option value="admin">admin</option>
+          <option value="viewer">viewer</option>
+        </select>
+      </label>
+      <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded">Send invitation</button>
+    </form>
+  {{end}}
+</section>
+{{end}}
+{{template "base" .}}

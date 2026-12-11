@@ -1,0 +1,21 @@
+{{define "title"}}New organization · KissOPS{{end}}
+{{define "content"}}
+<section class="max-w-3xl">
+  <h1 class="text-2xl font-semibold mb-1">New organization</h1>
+  <p class="text-sm text-slate-400 mb-4">
+    A separate organisation: its own members, projects and billing. You become its owner.
+  </p>
+  {{if .Error}}
+  <div class="bg-rose-900/30 border border-rose-700 text-rose-200 rounded px-3 py-2 mb-4 text-sm" role="alert">{{.Error}}</div>
+  {{end}}
+  <form method="POST" action="/orgs" class="max-w-md space-y-3">
+    <label class="block text-sm">
+      <span class="text-slate-300">Name</span>
+      <input name="name" type="text" required maxlength="64" value="{{.Name}}"
+             class="mt-1 block w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5">
+    </label>
+    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Create organization</button>
+  </form>
+</section>
+{{end}}
+{{template "base" .}}

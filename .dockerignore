@@ -1,0 +1,16 @@
+data/
+bin/tailwindcss
+node_modules/
+*.db
+.git/
+.github/
+.vscode/
+.idea/
+examples/
+**/__pycache__/
+.env
+.env.*
+*.md
+!INTEGRATING.md
+!SECURITY.md
+backups/

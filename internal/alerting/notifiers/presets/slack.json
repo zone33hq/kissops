@@ -1,0 +1,9 @@
+{
+  "id": "slack", "label": "Slack", "order": 10,
+  "description": "Paste an Incoming Webhook URL.",
+  "docs": "https://api.slack.com/messaging/webhooks",
+  "method": "POST",
+  "headers": [{"key": "Content-Type", "value": "application/json"}],
+  "body_template": "{\"text\": {{printf \"*[%s]* %s\\n%s\\n%s\" .Alert.Severity .Alert.Title .Alert.Summary .Alert.Link | json}}}",
+  "hint": "Paste an Incoming Webhook URL from Slack (Apps → Incoming Webhooks)."
+}

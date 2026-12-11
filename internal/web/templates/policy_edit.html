@@ -1,0 +1,146 @@
+{{define "title"}}{{if .IsNew}}New policy{{else}}{{.Policy.Name}}{{end}} · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <h1 class="text-2xl font-semibold mb-3">
+    {{if .IsNew}}New escalation policy{{else}}Edit {{.Policy.Name}}{{end}}
+  </h1>
+
+  {{if .Error}}
+    <div class="bg-rose-900/30 border border-rose-700 text-rose-200 rounded px-3 py-2 mb-4 text-sm">{{.Error}}</div>
+  {{end}}
+
+  {{/* Single form. All buttons submit this form; per-row reorder/remove buttons
+       carry the target stage index in their own value as "verb:index". This
+       avoids both nested <form>s (illegal HTML5) and any JavaScript. */}}
+  <form method="POST" action="/policies/{{.Policy.ID}}" class="space-y-4">
+    <input type="hidden" name="policy_id" value="{{.Policy.ID}}">
+
+    <div class="bg-slate-900 border border-slate-800 rounded p-3 flex flex-wrap gap-3 items-end">
+      <label class="flex flex-col text-xs text-slate-400">Policy name
+        <input name="name" value="{{.Policy.Name}}" required
+               class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-64 text-slate-100">
+      </label>
+      <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+        <input type="checkbox" name="is_default" value="1"
+               {{if .Policy.IsDefault}}checked{{end}}
+               {{if .DisableDefaultToggle}}disabled{{end}}>
+        default policy
+        {{if .DisableDefaultToggle}}<span class="text-slate-500">(cannot unset — only default)</span>{{end}}
+      </label>
+    </div>
+
+    {{range $i, $stage := .Policy.Stages}}
+      <fieldset class="bg-slate-900 border border-slate-800 rounded p-3">
+        <legend class="text-sm font-semibold px-2 -mx-2 flex items-center gap-2">
+          Stage {{add $i 1}}
+          {{/* Reorder/remove controls. Each button submits the main form with
+               a composite action value "verb:index". Handler parses it. */}}
+          {{if gt $i 0}}
+            <button type="submit" name="action" value="move_up:{{$i}}" formnovalidate
+                    class="text-indigo-300 hover:text-indigo-200 text-xs px-1 border border-slate-700 rounded">↑</button>
+          {{end}}
+          {{if lt $i (sub (len $.Policy.Stages) 1)}}
+            <button type="submit" name="action" value="move_down:{{$i}}" formnovalidate
+                    class="text-indigo-300 hover:text-indigo-200 text-xs px-1 border border-slate-700 rounded">↓</button>
+          {{end}}
+          <button type="submit" name="action" value="remove_stage:{{$i}}" formnovalidate
+                  class="text-rose-400 hover:text-rose-300 text-xs px-1 border border-slate-700 rounded ml-1">&times;</button>
+        </legend>
+
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-400 mb-3 mt-2">
+          <label class="flex items-center gap-2">
+            Fire at
+            <input type="number" name="stages[{{$i}}].delay_minutes" min="0" max="1440"
+                   value="{{$stage.DelayMinutes}}"
+                   class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-20 text-slate-100">
+            min after open
+          </label>
+          <label class="flex items-center gap-2" title="Only fire this stage's channels when the alert is at least this severe. Use 'critical' to skip cron-missed alerts (they open at 'error').">
+            min severity
+            <select name="stages[{{$i}}].min_severity"
+                    class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100">
+              <option value="info"     {{if eq (printf "%s" $stage.MinSeverity) "info"}}selected{{end}}>info</option>
+              <option value="warning"  {{if eq (printf "%s" $stage.MinSeverity) "warning"}}selected{{end}}>warning (default)</option>
+              <option value="error"    {{if eq (printf "%s" $stage.MinSeverity) "error"}}selected{{end}}>error</option>
+              <option value="critical" {{if eq (printf "%s" $stage.MinSeverity) "critical"}}selected{{end}}>critical (page only)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+          <div>
+            <div class="text-slate-400 text-xs mb-1 font-medium">Users</div>
+            <details {{if eq (len $stage.UserIDSet) 0}}{{else}}open{{end}}>
+              <summary class="cursor-pointer text-xs text-slate-300">{{len $stage.UserIDSet}} selected</summary>
+              <div class="mt-1">
+                {{range $.Members}}
+                  <label class="flex items-center gap-2 py-0.5 cursor-pointer">
+                    <input type="checkbox" name="stages[{{$i}}].user_ids" value="{{.UserID}}"
+                           {{if index $stage.UserIDSet .UserID}}checked{{end}}>
+                    <span class="text-slate-300 text-xs">{{.Email}}</span>
+                  </label>
+                {{end}}
+                {{if not $.Members}}<span class="text-slate-500 text-xs">No members</span>{{end}}
+              </div>
+            </details>
+          </div>
+          <div>
+            <div class="text-slate-400 text-xs mb-1 font-medium">Channels</div>
+            {{range $.Channels}}
+              <label class="flex items-center gap-2 py-0.5 cursor-pointer">
+                <input type="checkbox" name="stages[{{$i}}].channel_ids" value="{{.ID}}"
+                       {{if index $stage.ChannelIDSet .ID}}checked{{end}}>
+                <span class="text-slate-300 text-xs">{{.Name}} <span class="text-slate-500">({{.Kind}})</span></span>
+              </label>
+            {{end}}
+            {{if not $.Channels}}<span class="text-slate-500 text-xs">No channels</span>{{end}}
+          </div>
+          <div>
+            <div class="text-slate-400 text-xs mb-1 font-medium">On-call targets</div>
+            {{if not $.Rotations}}
+              <p class="text-slate-500 text-xs">No rotations yet. <a href="/rotations" class="underline">Create one</a> to page whoever is on duty.</p>
+            {{else}}
+              {{range $j, $t := $stage.OnCallTargets}}
+                <div class="flex items-center gap-1 py-0.5">
+                  <select name="stages[{{$i}}].on_call_rotation_ids" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs text-slate-100">
+                    <option value="">— remove —</option>
+                    {{range $.Rotations}}<option value="{{.ID}}" {{if eq .ID $t.RotationID}}selected{{end}}>{{.Name}}</option>{{end}}
+                  </select>
+                  <select name="stages[{{$i}}].on_call_offsets" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs text-slate-100">
+                    <option value="0" {{if eq $t.Offset 0}}selected{{end}}>primary</option>
+                    <option value="1" {{if eq $t.Offset 1}}selected{{end}}>secondary</option>
+                  </select>
+                </div>
+              {{end}}
+              {{/* Blank "add" row — leaving the rotation empty drops it on save. */}}
+              <div class="flex items-center gap-1 py-0.5 mt-1">
+                <select name="stages[{{$i}}].on_call_rotation_ids" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs text-slate-100">
+                  <option value="">+ add target…</option>
+                  {{range $.Rotations}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+                </select>
+                <select name="stages[{{$i}}].on_call_offsets" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs text-slate-100">
+                  <option value="0">primary</option>
+                  <option value="1">secondary</option>
+                </select>
+              </div>
+            {{end}}
+          </div>
+        </div>
+      </fieldset>
+    {{end}}
+
+    <div class="flex gap-2">
+      <button type="submit" name="action" value="add_stage" formnovalidate
+              class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-sm">+ Add stage</button>
+    </div>
+
+    <div class="flex gap-2 mt-6 border-t border-slate-800 pt-4">
+      <a href="/policies" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded text-sm">Cancel</a>
+      <button type="submit" name="action" value="save"
+              class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Save policy</button>
+    </div>
+  </form>
+
+</section>
+{{end}}
+{{template "base" .}}

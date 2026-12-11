@@ -1,0 +1,282 @@
+{{define "title"}}{{.Group.Title}} · KissOPS{{end}}
+{{define "content"}}
+<a href="{{.BackHref}}" class="text-sm text-slate-400 hover:text-slate-200">← {{.BackLabel}}</a>
+<h1 class="text-2xl font-semibold mt-2 mb-1">{{.Group.Title}}</h1>
+{{if .Group.Culprit}}<p class="text-xs text-slate-500 font-mono mb-1">{{.Group.Culprit}}</p>{{end}}
+<p class="text-sm text-slate-400 mb-4">
+  {{.Group.EventCount}} events · first seen {{.Group.FirstSeen.Format "2006-01-02 15:04:05"}} · last seen {{.Group.LastSeen.Format "2006-01-02 15:04:05"}}
+  · <span class="px-1.5 py-0.5 rounded
+        {{if eq .Group.Status "resolved"}}bg-emerald-900 text-emerald-200
+        {{else if eq .Group.Status "muted"}}bg-slate-800 text-slate-300
+        {{else}}bg-rose-900 text-rose-200{{end}}">{{.Group.Status}}</span>
+  {{if .IsSnoozed}}<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300" title="snoozed until {{.Group.SnoozedUntil.Format "2006-01-02 15:04 UTC"}}">{{icon "moon"}} snoozed</span>{{end}}
+</p>
+
+{{/* Collaboration / action bar — mirrors alert_detail.html row-for-row so the
+     two pages feel identical. The "ack" button is a self-assign shortcut:
+     KissOPS treats assigning-to-yourself AS acknowledgement, instead of a
+     separate ACK state. Saves a column, saves a click, kills the Bystander
+     Effect just the same. */}}
+<section class="mb-4 border border-slate-800 rounded p-3 flex flex-wrap items-center gap-3">
+  {{/* "ack" — self-assignment shortcut. Hidden once you already own this group. */}}
+  {{if and (not .HasAssignee) .User}}
+  <form method="POST" action="/groups/{{.Group.GroupKey}}/assign" class="inline">
+    <input type="hidden" name="user_id" value="{{.User}}">
+    <button class="text-xs px-2 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white" title="Assign this error to yourself — KissOPS uses assignment as the ACK">ack</button>
+  </form>
+  {{end}}
+
+  {{/* Status verbs. Mirror alerts: lowercase, color-coded. */}}
+  {{if eq .Group.Status "open"}}
+    <form method="POST" action="/groups/{{.Group.GroupKey}}/status" class="inline">
+      <input type="hidden" name="status" value="resolved">
+      <button class="text-xs px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white">resolve</button>
+    </form>
+    {{if .IsSnoozed}}
+    <form method="POST" action="/groups/{{.Group.GroupKey}}/unsnooze" class="inline">
+      <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">unsnooze</button>
+    </form>
+    {{else}}
+    {{/* Snooze dropdown — pre-set durations only; "until" custom path lives
+         behind a tiny details/summary to keep the action bar uncluttered. */}}
+    <details class="dropdown relative inline-block">
+      <summary class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">Snooze</summary>
+      <div class="absolute left-0 top-full mt-1 w-40 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 p-1">
+        {{range $d := mkslice "1h" "24h" "7d"}}
+        <form method="POST" action="/groups/{{$.Group.GroupKey}}/snooze" class="block">
+          <input type="hidden" name="duration" value="{{$d}}">
+          <button class="w-full text-left text-xs px-2 py-1 hover:bg-slate-800 rounded text-slate-200">Snooze {{$d}}</button>
+        </form>
+        {{end}}
+      </div>
+    </details>
+    {{end}}
+    <form method="POST" action="/groups/{{.Group.GroupKey}}/status" class="inline" title="Ignore forever — only shown again when filter is set to muted">
+      <input type="hidden" name="status" value="muted">
+      <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400">mute</button>
+    </form>
+  {{else if eq .Group.Status "resolved"}}
+    <form method="POST" action="/groups/{{.Group.GroupKey}}/status" class="inline">
+      <input type="hidden" name="status" value="open">
+      <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">reopen</button>
+    </form>
+  {{else if eq .Group.Status "muted"}}
+    <form method="POST" action="/groups/{{.Group.GroupKey}}/status" class="inline">
+      <input type="hidden" name="status" value="open">
+      <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">unmute</button>
+    </form>
+  {{end}}
+
+  {{/* Assignee dropdown — exact wording, classes, and option pattern copied
+       from alert_detail.html so the two pages match. */}}
+  <form method="POST" action="/groups/{{.Group.GroupKey}}/assign" class="inline flex items-center gap-2">
+    <label class="text-xs text-slate-400">Assignee</label>
+    <select name="user_id" onchange="this.form.requestSubmit()" class="text-xs bg-slate-900 border border-slate-700 rounded px-2 py-1">
+      <option value=""{{if not .HasAssignee}} selected{{end}}>— unassigned —</option>
+      {{range .AssigneeOpts}}
+        <option value="{{.UserID}}"{{if .IsSelected}} selected{{end}}>{{.Email}}</option>
+      {{end}}
+    </select>
+  </form>
+  {{if .HasAssignee}}
+  <form method="POST" action="/groups/{{.Group.GroupKey}}/unassign" class="inline">
+    <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400">clear</button>
+  </form>
+  {{end}}
+
+  {{/* Issue link — parallels alerts' Incident link. */}}
+  <form method="POST" action="/groups/{{.Group.GroupKey}}/link" class="inline flex items-center gap-2 flex-1 min-w-[18rem]">
+    <label class="text-xs text-slate-400">Issue link</label>
+    <input type="url" name="url" value="{{.Group.IssueURL}}" placeholder="https://linear.app/.../PEL-123"
+           onchange="this.form.requestSubmit()"
+           class="text-xs bg-slate-900 border border-slate-700 rounded px-2 py-1 flex-1">
+    <span class="text-[10px] text-slate-500">Enter to save</span>
+  </form>
+</section>
+
+{{if .Group.IssueURL}}
+<p class="text-sm mb-4"><a href="{{.Group.IssueURL}}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 underline">↗ {{.Group.IssueURL}}</a></p>
+{{end}}
+
+{{/* Per-group alert rule. Keep this separate from the action bar — it's an
+     "advanced" config, less common per-error action than ack/snooze/link. */}}
+<details class="mb-6 border border-slate-800 rounded p-3" {{if .Group.AlertThreshold}}open{{end}}>
+  <summary class="cursor-pointer text-sm text-slate-300 hover:text-white flex items-center gap-2">
+    Alert rule
+    {{if .Group.AlertThreshold}}
+      <span class="text-xs text-amber-300">· active: ≥ {{.Group.AlertThreshold}} in {{.Group.AlertWindowMinutes}}m</span>
+    {{else}}
+      <span class="text-xs text-slate-500">· none</span>
+    {{end}}
+  </summary>
+  <form method="POST" action="/groups/{{.Group.GroupKey}}/alert-rule" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+    <span class="text-slate-400">When this error occurs ≥</span>
+    <input type="number" name="threshold" min="1" max="100000" required
+           value="{{if .Group.AlertThreshold}}{{.Group.AlertThreshold}}{{else}}10{{end}}"
+           class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1">
+    <span class="text-slate-400">times in</span>
+    <input type="number" name="window_minutes" min="1" max="1440" required
+           value="{{if .Group.AlertWindowMinutes}}{{.Group.AlertWindowMinutes}}{{else}}5{{end}}"
+           class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1">
+    <span class="text-slate-400">minutes, trigger via</span>
+    <select name="routing_key_id" class="bg-slate-900 border border-slate-700 rounded px-2 py-1">
+      <option value="">— project default —</option>
+      {{range .RoutingKeys}}
+        <option value="{{.ID}}"{{if .IsSelected}} selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+    <button class="px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white">apply</button>
+    {{if .Group.AlertThreshold}}
+    <button type="submit" formaction="/groups/{{.Group.GroupKey}}/clear-alert-rule"
+            class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400">clear</button>
+    {{end}}
+  </form>
+  <p class="mt-2 text-xs text-slate-500">Routing keys live under the project's settings. The selected key's escalation policy decides who gets paged.</p>
+</details>
+
+{{/* Activity timeline — mirrors alert_detail.html, with the kinds error pages
+     emit (snoozed/muted/rule_set in addition to the shared assigned/link/…). */}}
+<section class="mb-8">
+  <h2 class="text-lg font-semibold mb-3">Activity</h2>
+  <ol class="space-y-2 text-sm">
+    {{range .Timeline}}
+    <li class="flex items-start gap-3 border-l-2 border-slate-800 pl-3">
+      <span class="text-xs text-slate-500 w-36 shrink-0">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</span>
+      <span class="text-slate-300">
+        {{if eq .Kind "assigned"}}<span class="text-indigo-300">assigned</span> {{.TargetEmail}} (by {{.ActorEmail}})
+        {{else if eq .Kind "unassigned"}}<span class="text-slate-400">unassigned</span>{{if .TargetEmail}} {{.TargetEmail}}{{end}} (by {{.ActorEmail}})
+        {{else if eq .Kind "snoozed"}}<span class="text-slate-300">snoozed</span> for {{.Body}} (by {{.ActorEmail}})
+        {{else if eq .Kind "unsnoozed"}}<span class="text-slate-400">unsnoozed</span> by {{.ActorEmail}}
+        {{else if eq .Kind "muted"}}<span class="text-slate-400">muted</span> (ignore forever) by {{.ActorEmail}}
+        {{else if eq .Kind "unmuted"}}<span class="text-slate-400">unmuted</span> by {{.ActorEmail}}
+        {{else if eq .Kind "resolved"}}<span class="text-emerald-400">resolved</span> by {{.ActorEmail}}
+        {{else if eq .Kind "reopened"}}<span class="text-rose-400">reopened</span> by {{.ActorEmail}}
+        {{else if eq .Kind "link_set"}}<span class="text-slate-400">link set</span> by {{.ActorEmail}}{{if .Body}} <span class="text-slate-500 break-all">({{.Body}})</span>{{end}}
+        {{else if eq .Kind "link_cleared"}}<span class="text-slate-400">link cleared</span> by {{.ActorEmail}}
+        {{else if eq .Kind "rule_set"}}<span class="text-amber-300">alert rule set</span> by {{.ActorEmail}} <span class="text-slate-500">({{.Body}})</span>
+        {{else if eq .Kind "rule_cleared"}}<span class="text-slate-400">alert rule cleared</span> by {{.ActorEmail}}
+        {{else}}{{.Kind}}{{end}}
+      </span>
+    </li>
+    {{else}}
+    <li class="text-slate-500 text-sm">No recorded activity yet — claim this error or set an alert rule to start the trail.</li>
+    {{end}}
+  </ol>
+</section>
+
+<form method="GET" class="mb-4 text-xs flex items-center gap-2">
+  <label class="flex items-center gap-2 text-slate-400">
+    <input type="checkbox" name="inapp" value="1" {{if .InAppOnly}}checked{{end}}
+           onchange="this.form.submit()"
+           class="rounded border-slate-700 bg-slate-900">
+    Hide vendor frames
+  </label>
+  {{if .InAppOnly}}<a href="?" class="text-slate-400 underline">reset</a>{{end}}
+</form>
+
+{{range $idx, $e := .Events}}
+  {{if eq $idx 5}}<details class="mt-3"><summary class="cursor-pointer text-sm text-slate-400 hover:text-slate-200">Show {{$n := sub (len $.Events) 5}}{{$n}} older event{{if ne $n 1}}s{{end}}</summary><div class="mt-3 space-y-4">{{end}}
+<section class="mb-6 border border-slate-800 rounded p-4">
+  <header class="flex justify-between text-sm text-slate-400 mb-3">
+    <span>{{$e.Timestamp.Format "2006-01-02 15:04:05"}}</span>
+    {{if eq $e.Platform "javascript"}}<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-mono uppercase tracking-wider">browser</span>{{end}}
+    <span>{{$e.Environment}}{{if $e.Release}} · {{$e.Release}}{{end}}{{if $e.ServerName}} · {{$e.ServerName}}{{end}}</span>
+  </header>
+  <p class="font-mono text-sm mb-3">{{$e.ExcType}}: {{$e.ExcValue}}</p>
+  {{if $e.Tags}}<p class="text-xs text-slate-400 mb-3 font-mono">{{range $k, $v := $e.Tags}}<span class="mr-3">{{$k}}={{$v}}</span>{{end}}</p>{{end}}
+
+  {{if $e.Request}}
+  <details class="mb-3">
+    <summary class="cursor-pointer text-sm text-slate-300 hover:text-white">Request</summary>
+    <div class="mt-2 text-xs font-mono">
+      {{if $e.Request.Method}}<div><span class="text-slate-400">{{$e.Request.Method}}</span> <span class="text-slate-200">{{$e.Request.URL}}</span>{{if $e.Request.QueryString}}<span class="text-slate-500">?{{$e.Request.QueryString}}</span>{{end}}</div>{{end}}
+      {{if $e.Request.Headers}}
+      <table class="mt-2 w-full">
+        <tbody>
+          {{range $k, $v := $e.Request.Headers}}
+          <tr class="border-b border-slate-900"><td class="py-1 pr-3 text-slate-400 whitespace-nowrap">{{$k}}</td><td class="py-1 text-slate-200 break-all">{{$v}}</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{end}}
+      {{if $e.Request.Data}}<pre class="mt-2 bg-slate-900 rounded p-2 overflow-x-auto text-slate-200">{{$e.Request.Data}}</pre>{{end}}
+    </div>
+  </details>
+  {{end}}
+
+  {{if $e.User}}
+  <details class="mb-3">
+    <summary class="cursor-pointer text-sm text-slate-300 hover:text-white">User</summary>
+    <table class="mt-2 text-xs w-full">
+      <tbody>
+        {{if $e.User.ID}}<tr class="border-b border-slate-900"><td class="py-1 pr-3 text-slate-400">id</td><td class="py-1 text-slate-200 font-mono">{{$e.User.ID}}</td></tr>{{end}}
+        {{if $e.User.Email}}<tr class="border-b border-slate-900"><td class="py-1 pr-3 text-slate-400">email</td><td class="py-1 text-slate-200 font-mono">{{$e.User.Email}}</td></tr>{{end}}
+        {{if $e.User.Username}}<tr class="border-b border-slate-900"><td class="py-1 pr-3 text-slate-400">username</td><td class="py-1 text-slate-200 font-mono">{{$e.User.Username}}</td></tr>{{end}}
+        {{if $e.User.IPAddress}}<tr class="border-b border-slate-900"><td class="py-1 pr-3 text-slate-400">ip</td><td class="py-1 text-slate-200 font-mono">{{$e.User.IPAddress}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </details>
+  {{end}}
+
+  {{if $e.Breadcrumbs}}
+  <details class="mb-3">
+    <summary class="cursor-pointer text-sm text-slate-300 hover:text-white">Breadcrumbs ({{len $e.Breadcrumbs}})</summary>
+    <ol class="mt-2 text-xs font-mono space-y-1">
+      {{range $e.Breadcrumbs}}
+      <li class="flex gap-3 border-b border-slate-900 py-1">
+        <span class="text-slate-500 whitespace-nowrap">{{.Timestamp.Format "15:04:05.000"}}</span>
+        <span class="text-slate-400 whitespace-nowrap">[{{if .Category}}{{.Category}}{{else}}{{.Type}}{{end}}]</span>
+        {{if eq .Level "error"}}<span class="text-rose-400">{{.Message}}</span>
+        {{else if eq .Level "warning"}}<span class="text-amber-400">{{.Message}}</span>
+        {{else}}<span class="text-slate-200">{{.Message}}</span>{{end}}
+      </li>
+      {{end}}
+    </ol>
+  </details>
+  {{end}}
+
+  {{if $e.StackTrace}}
+  <details {{if eq $idx 0}}open{{end}}>
+    <summary class="cursor-pointer text-slate-300 hover:text-white">Stack trace ({{len $e.StackTrace}} frame{{if ne (len $e.StackTrace) 1}}s{{end}})</summary>
+    <ol class="mt-3 space-y-2 font-mono text-xs">
+    {{range $e.StackTrace}}
+      <li class="border-l-2 {{if .InApp}}border-indigo-500{{else}}border-slate-700{{end}} pl-3">
+        <div class="flex items-baseline gap-2 flex-wrap text-sm">
+          <span class="font-semibold text-slate-100">{{if .Filename}}{{.Filename}}{{else}}&lt;unknown&gt;{{end}}{{if .Lineno}}<span class="text-indigo-300">:{{.Lineno}}</span>{{end}}</span>
+          {{if .Function}}<span class="text-slate-400">in</span><span class="text-slate-200">{{.Function}}</span>{{end}}
+        </div>
+        {{if or .ContextLine .PreContext .PostContext}}
+        <pre class="mt-2 bg-slate-900 rounded p-2 overflow-x-auto text-slate-300 leading-relaxed"><code>{{- range .PreContext}}<span class="text-slate-500 select-none">{{- .}}</span>
+{{end -}}
+{{- if .ContextLine -}}
+<span class="block bg-rose-950/40 -mx-2 px-2 text-rose-200">{{.ContextLine}}</span>
+{{- end -}}
+{{- range .PostContext}}
+<span class="text-slate-500 select-none">{{.}}</span>
+{{- end}}</code></pre>
+        {{end}}
+        {{if .Vars}}
+        <details class="mt-2">
+          <summary class="cursor-pointer text-xs text-slate-400 hover:text-slate-200">Local variables ({{len .Vars}})</summary>
+          <table class="mt-2 text-xs w-full">
+            <tbody>
+            {{range $k, $v := .Vars}}
+              <tr class="align-top border-b border-slate-900">
+                <td class="py-1 pr-3 text-slate-400 font-mono whitespace-nowrap">{{$k}}</td>
+                <td class="py-1 text-slate-200 font-mono break-all">{{$v}}</td>
+              </tr>
+            {{end}}
+            </tbody>
+          </table>
+        </details>
+        {{end}}
+      </li>
+    {{end}}
+    </ol>
+  </details>
+  {{end}}
+</section>
+{{end}}
+{{if gt (len .Events) 5}}</div></details>{{end}}
+{{end}}
+{{template "base" .}}

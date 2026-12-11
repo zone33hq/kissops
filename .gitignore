@@ -1,0 +1,52 @@
+# Build artifacts
+/build/
+/dist/
+*.test
+*.out
+
+# Local data
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Editor
+.idea/
+.vscode/
+*.swp
+
+# Python (django demo)
+__pycache__/
+*.pyc
+.venv/
+examples/django-demo/db.sqlite3
+examples/django-demo/.env
+
+# Tailwind standalone CLI
+/bin/
+
+# Node (if npx pulled anything)
+node_modules/
+
+# Playwright browser smoke (make e2e)
+e2e/node_modules
+e2e/test-results
+
+# Local screenshots + Playwright MCP traces (kept on disk, never committed)
+/.screenshots/
+/.playwright-mcp/
+
+# Local secrets + runtime logs (never committed)
+/.env
+/logs/
+**/.secrets-plaintext.txt
+
+# Agent worktrees + local agent state
+.claude/
+.claire/
+.superpowers/
+
+.DS_Store
+
+# Database snapshots written by the compose stacks (KISSOPS_BACKUP_DIR, pg-backup.sh)
+/backups/

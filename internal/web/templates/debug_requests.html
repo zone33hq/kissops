@@ -1,0 +1,48 @@
+{{define "title"}}Debug · Requests — KissOPS{{end}}
+{{define "content"}}
+<div class="max-w-4xl mx-auto">
+  <h1 class="text-xl font-semibold text-slate-100 mb-1">Recent requests</h1>
+  <p class="text-sm text-slate-400 mb-4">
+    In-memory only — lost on restart. Static assets and /debug pages are not recorded.
+  </p>
+
+  {{if not .Rows}}
+    <p class="text-slate-400 text-sm">No requests captured yet. Browse the app, then come back.</p>
+  {{else}}
+  <div class="overflow-x-auto border border-slate-800 rounded">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900 text-slate-400 text-xs uppercase">
+        <tr>
+          <th class="text-left px-3 py-2">Time</th>
+          <th class="text-left px-3 py-2">Route</th>
+          <th class="text-right px-3 py-2">ms</th>
+          <th class="text-right px-3 py-2">Queries</th>
+          <th class="text-right px-3 py-2">Status</th>
+          <th class="px-3 py-2"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/60">
+        {{range .Rows}}
+        <tr class="hover:bg-slate-900/50">
+          <td class="px-3 py-2 font-mono text-xs text-slate-400">{{.Capture.At.Format "15:04:05"}}</td>
+          <td class="px-3 py-2 font-mono text-xs text-slate-200">
+            {{if .Capture.Route}}{{.Capture.Route}}{{else}}<span class="text-slate-500">{{.Capture.Method}} {{.Capture.Path}}</span>{{end}}
+          </td>
+          <td class="px-3 py-2 text-right font-mono">{{.Capture.Total.Milliseconds}}</td>
+          <td class="px-3 py-2 text-right font-mono">
+            {{.Queries}}{{if .Capture.Dropped}} <span class="text-amber-400">+{{.Capture.Dropped}} dropped</span>{{end}}
+          </td>
+          <td class="px-3 py-2 text-right font-mono text-slate-400">{{.Capture.Status}}</td>
+          <td class="px-3 py-2 text-right">
+            {{if .Dupes}}<span class="text-amber-400 text-xs">{{icon "alert-triangle"}} {{.Dupes}} N+1</span>{{end}}
+            <a href="/debug/requests/{{.Capture.ID}}" class="ml-2 text-sky-300 hover:text-slate-100">inspect</a>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+</div>
+{{end}}
+{{template "base" .}}

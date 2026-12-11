@@ -1,0 +1,9 @@
+{
+  "id": "rocketchat", "label": "Rocket.Chat", "order": 90,
+  "description": "Paste an Incoming Webhook URL.",
+  "docs": "https://docs.rocket.chat/docs/integrations",
+  "method": "POST",
+  "headers": [{"key": "Content-Type", "value": "application/json"}],
+  "body_template": "{\"text\": {{printf \"*[%s]* %s\\n%s\\n%s\" .Alert.Severity .Alert.Title .Alert.Summary .Alert.Link | json}}}",
+  "hint": "Paste an Incoming Webhook URL from Rocket.Chat (Administration → Integrations → New → Incoming)."
+}

@@ -1,0 +1,22 @@
+{% extends "shop/_base.html" %}
+{% block title %}Atelier — small things, made well{% endblock %}
+{% block content %}
+<h1>Small things, made well.</h1>
+<p class="muted">A short selection this week:</p>
+<div class="grid">
+{% for p in featured %}
+  <a class="card" href="/products/{{ p.slug }}/" style="text-decoration:none;color:inherit">
+    <div>{{ p.name }}</div>
+    <div class="price">€{{ p.price_cents|slice:":-2" }}.{{ p.price_cents|slice:"-2:" }}</div>
+    <div class="muted">{{ p.category }}</div>
+  </a>
+{% endfor %}
+</div>
+
+<h1 style="margin-top:2rem">From the journal</h1>
+<ul>
+{% for post in posts %}
+  <li><a href="/blog/{{ post.slug }}/">{{ post.title }}</a> <span class="muted">— {{ post.author }}</span></li>
+{% endfor %}
+</ul>
+{% endblock %}

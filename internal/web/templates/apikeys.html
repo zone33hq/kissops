@@ -1,0 +1,70 @@
+{{define "title"}}API keys · KissOPS{{end}}
+{{define "content"}}
+<section class="max-w-3xl">
+  <h1 class="text-2xl font-semibold mb-1">API keys</h1>
+  <p class="text-sm text-slate-400 mb-5">
+    Long-lived <code>kops_</code> tokens for the <code>kissops</code> CLI and CI.
+    Each key acts with owner/admin access to this organisation — treat it like
+    a password, and revoke it the moment it's no longer needed.
+  </p>
+
+  {{if .NewPlaintext}}
+  <div class="bg-emerald-900/30 border border-emerald-700 rounded px-3 py-3 mb-5">
+    <p class="text-sm text-emerald-200 mb-2">
+      <strong>Copy it now — it will not be shown again.</strong>
+      This is the only time the full token for &ldquo;{{.NewKeyName}}&rdquo; is shown.
+    </p>
+    <div class="flex items-center gap-2">
+      <code id="kissops-new-key" class="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs break-all">{{.NewPlaintext}}</code>
+      <button type="button"
+              onclick="navigator.clipboard.writeText(document.getElementById('kissops-new-key').textContent); this.textContent='Copied'; setTimeout(()=>this.textContent='Copy',1500);"
+              class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-xs shrink-0">Copy</button>
+    </div>
+  </div>
+  {{end}}
+
+  <form method="POST" action="/settings/apikeys" class="flex gap-2 items-end mb-5">
+    <label class="flex flex-col text-xs text-slate-400">Name
+      <input name="name" placeholder="github-ci" maxlength="100"
+             class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+    </label>
+    <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Create API key</button>
+  </form>
+
+  <table class="w-full text-sm bg-slate-900 border border-slate-800 rounded">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="p-3">Name</th>
+        <th class="p-3">Key</th>
+        <th class="p-3">Created</th>
+        <th class="p-3">Last used</th>
+        <th class="p-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Keys}}
+      <tr class="border-b border-slate-800 last:border-b-0">
+        <td class="p-3">{{.Name}}</td>
+        <td class="p-3 font-mono text-xs text-slate-400">{{.Prefix}}&hellip;</td>
+        <td class="p-3 text-xs text-slate-400">{{.CreatedAt.Format "2006-01-02"}}</td>
+        <td class="p-3 text-xs text-slate-400">{{if .LastUsedAt}}{{.LastUsedAt.Format "2006-01-02"}}{{else}}never{{end}}</td>
+        <td class="p-3 text-right">
+          <form method="POST" action="/settings/apikeys/{{.ID}}/revoke" onsubmit="return confirm('Revoke this key? Anything using it will stop working immediately.')">
+            <button class="text-rose-400 hover:text-rose-300 text-xs">revoke</button>
+          </form>
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5" class="p-4 text-slate-500">No API keys yet.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+
+  <div class="mt-5 text-xs text-slate-500 space-y-1">
+    <p>Point the CLI at this instance with either of:</p>
+    <pre class="bg-slate-900 border border-slate-800 rounded p-3 text-slate-300 overflow-x-auto">kissops-cli login --host {{.BaseURL}}
+export KISSOPS_TOKEN=kops_&hellip;</pre>
+  </div>
+</section>
+{{end}}
+{{template "base" .}}

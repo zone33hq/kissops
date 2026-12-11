@@ -1,0 +1,188 @@
+{{define "title"}}{{.Rotation.Name}} · Rotations · KissOPS{{end}}
+{{define "content"}}
+<a href="/rotations" class="text-sm text-slate-400 hover:text-slate-200">← back to rotations</a>
+
+<header class="mt-2 mb-4">
+  <h1 class="text-2xl font-semibold">{{.Rotation.Name}}</h1>
+  <p class="text-xs text-slate-500 mt-1">
+    {{.Rotation.Cadence}}{{if eq .Rotation.Cadence "weekly"}} · handoff every {{.Rotation.HandoffDay}}{{end}}
+    at {{.Rotation.HandoffTime}} {{.Rotation.Timezone}}
+    · next handoff {{.NextHandoffLocal}}
+  </p>
+</header>
+
+{{/* ---------- Current on-call + Take-the-Pager panel ---------- */}}
+<section class="mb-6 border border-indigo-900/50 bg-indigo-950/20 rounded p-4">
+  <div class="flex flex-wrap items-center gap-4">
+    <div class="flex-1 min-w-[14rem]">
+      <p class="text-xs uppercase tracking-widest text-indigo-300">Primary on call</p>
+      <p class="text-lg font-medium text-slate-100 mt-0.5">
+        {{if .Row.PrimaryEmail}}{{.Row.PrimaryEmail}}{{else}}<span class="text-slate-600">—</span>{{end}}
+      </p>
+      {{if .Row.HasOverride}}
+      <p class="text-xs text-amber-300 mt-1">
+        {{icon "repeat"}} Override in effect until {{.Row.OverrideEndsLocal}}
+        <form method="POST" action="/rotations/{{.Rotation.ID}}/overrides/{{.Row.OverrideID}}/cancel" class="inline ml-2">
+          <button class="underline hover:text-amber-200">Cancel override</button>
+        </form>
+      </p>
+      {{end}}
+    </div>
+
+    <form method="POST" action="/rotations/{{.Rotation.ID}}/take-pager" class="flex flex-wrap items-center gap-2">
+      <span class="text-xs text-slate-400">Take the pager:</span>
+      <label class="text-xs text-slate-200"><input type="radio" name="duration_kind" value="until_handoff" checked> until next handoff</label>
+      <label class="text-xs text-slate-200"><input type="radio" name="duration_kind" value="4h"> 4h</label>
+      <label class="text-xs text-slate-200"><input type="radio" name="duration_kind" value="24h"> 24h</label>
+      <label class="text-xs text-slate-200"><input type="radio" name="duration_kind" value="custom"> until
+        <input type="datetime-local" name="ends_at" class="ml-1 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs">
+      </label>
+      <button class="px-3 py-1.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-xs">Take the pager</button>
+    </form>
+  </div>
+</section>
+
+{{/* ---------- Roster + cadence editor ---------- */}}
+<section class="mb-6 border border-slate-800 rounded p-4">
+  <div class="flex items-baseline justify-between mb-3">
+    <h2 class="text-sm font-semibold text-slate-200">Roster & cadence</h2>
+    {{if .Pending}}
+      <span class="text-xs px-2 py-0.5 rounded bg-amber-900/40 text-amber-300">● Unsaved changes — click Save to apply</span>
+    {{end}}
+  </div>
+  <form method="POST" action="/rotations/{{.Rotation.ID}}" class="space-y-4 text-sm">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <label class="block">
+        <span class="text-xs text-slate-400">Name</span>
+        <input name="name" value="{{.Rotation.Name}}" required
+               class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+      </label>
+      <label class="block">
+        <span class="text-xs text-slate-400">Cadence</span>
+        <select name="cadence" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+          <option value="weekly" {{if eq .Rotation.Cadence "weekly"}}selected{{end}}>Weekly</option>
+          <option value="daily" {{if eq .Rotation.Cadence "daily"}}selected{{end}}>Daily</option>
+        </select>
+      </label>
+      <label class="block">
+        <span class="text-xs text-slate-400">Handoff day (weekly only)</span>
+        <select name="handoff_day" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+          {{range .WeekdayNames}}
+          <option value="{{.}}" {{if eq . $.Rotation.HandoffDay}}selected{{end}}>{{.}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="block">
+        <span class="text-xs text-slate-400">Handoff time</span>
+        <input type="time" name="handoff_time" value="{{.Rotation.HandoffTime}}" required
+               class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+      </label>
+      <label class="block md:col-span-2">
+        <span class="text-xs text-slate-400">Timezone</span>
+        <select name="timezone" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+          {{range .Timezones}}
+          <option value="{{.}}" {{if eq . $.Rotation.Timezone}}selected{{end}}>{{.}}</option>
+          {{end}}
+        </select>
+        <span class="text-[11px] text-slate-500 mt-1 block">
+          Changing cadence, handoff day/time, or timezone re-computes the anchor; the next handoff falls on the new schedule.
+        </span>
+      </label>
+    </div>
+
+    {{/* ---------- Two-panel roster editor ---------- */}}
+    <div>
+      <p class="text-xs text-slate-400 mb-2">
+        Roster — drag isn't needed. The right column is the on-call playlist; the first row is the current primary.
+      </p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        {{/* Left: available members */}}
+        <div class="border border-slate-800 rounded p-3 bg-slate-950/40">
+          <p class="text-xs uppercase tracking-widest text-slate-500 mb-2">Available members</p>
+          {{if .Available}}
+            <ul class="space-y-1">
+              {{range .Available}}
+              <li class="flex items-center justify-between gap-2 text-xs">
+                <span class="text-slate-200 truncate">{{.Email}}</span>
+                <button type="submit" name="action" value="add_member:{{.UserID}}" formnovalidate
+                        class="shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-700 text-slate-200 hover:text-white">+ add</button>
+              </li>
+              {{end}}
+            </ul>
+          {{else}}
+            <p class="text-xs text-slate-500 italic">Everyone is in the playlist.</p>
+          {{end}}
+        </div>
+
+        {{/* Right: playlist in order */}}
+        <div class="border border-indigo-900/50 rounded p-3 bg-indigo-950/10">
+          <p class="text-xs uppercase tracking-widest text-indigo-300 mb-2">Playlist order ({{len .Roster}})</p>
+          {{if .Roster}}
+            <ol class="space-y-1">
+              {{range $i, $r := .Roster}}
+              <li class="flex items-center gap-2 text-xs">
+                <input type="hidden" name="user_ids" value="{{$r.UserID}}">
+                <span class="w-6 shrink-0 text-right text-slate-500 font-mono">{{add $i 1}}.</span>
+                <span class="flex-1 truncate {{if $r.IsFirst}}text-indigo-200 font-semibold{{else}}text-slate-200{{end}}">{{$r.Email}}</span>
+                {{if $r.IsFirst}}<span class="text-[10px] px-1 py-0.5 rounded bg-indigo-900/60 text-indigo-200">PRIMARY</span>{{end}}
+                <button type="submit" name="action" value="move_up:{{$i}}" formnovalidate
+                        {{if $r.IsFirst}}disabled{{end}}
+                        class="shrink-0 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed">↑</button>
+                <button type="submit" name="action" value="move_down:{{$i}}" formnovalidate
+                        {{if $r.IsLast}}disabled{{end}}
+                        class="shrink-0 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed">↓</button>
+                <button type="submit" name="action" value="remove_member:{{$i}}" formnovalidate
+                        class="shrink-0 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white">&times;</button>
+              </li>
+              {{end}}
+            </ol>
+          {{else}}
+            <p class="text-xs text-rose-300 italic">Playlist is empty. Add at least one member before saving.</p>
+          {{end}}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-3 border-t border-slate-800 pt-3">
+      {{if not .Roster}}<span class="text-xs text-rose-300">Cannot save with an empty playlist.</span>{{end}}
+      <button type="submit" name="action" value="save"
+              {{if not .Roster}}disabled{{end}}
+              class="px-3 py-1.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-sm disabled:opacity-40 disabled:cursor-not-allowed">Save changes</button>
+    </div>
+  </form>
+</section>
+
+{{/* ---------- Next 8 shift changes ---------- */}}
+<section class="mb-6 border border-slate-800 rounded p-4">
+  <h2 class="text-sm font-semibold text-slate-200 mb-1">Next 8 shift changes</h2>
+  <p class="text-[11px] text-slate-500 mb-3">When each upcoming handoff fires and who becomes primary. Times in <span class="font-mono">{{.Rotation.Timezone}}</span>.</p>
+  {{if .Upcoming}}
+  <table class="w-full text-sm">
+    <tbody>
+      {{range $i, $row := .Upcoming}}
+      <tr class="border-b border-slate-900">
+        <td class="py-1.5 pr-3 text-xs text-slate-500 w-6 font-mono">{{add $i 1}}.</td>
+        <td class="py-1.5 pr-3 text-xs text-slate-400 w-48 font-mono">{{$row.Local}}</td>
+        <td class="py-1.5 text-slate-200">→ {{$row.Email}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="text-xs text-slate-500 italic">No upcoming shifts (empty roster or unknown cadence).</p>
+  {{end}}
+</section>
+
+{{/* ---------- Delete ---------- */}}
+<section class="mb-6">
+  <details class="text-xs">
+    <summary class="cursor-pointer text-slate-500 hover:text-rose-300">Danger zone</summary>
+    <form method="POST" action="/rotations/{{.Rotation.ID}}/delete" class="mt-2"
+          onsubmit="return confirm('Delete this rotation? Active escalation policies that target it will continue to fail to resolve and will skip the on-call target silently.')">
+      <button class="px-3 py-1.5 rounded bg-rose-900/40 hover:bg-rose-900/60 text-rose-200">Delete rotation</button>
+    </form>
+  </details>
+</section>
+{{end}}
+{{template "base" .}}

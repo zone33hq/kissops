@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://YOUR-KISSOPS-HOST/schema/kissops.json
+#
+# KissOPS monitoring as code for the Django demo (the reference integration
+# prospects and the HexaStack integration copy).
+#   kissops-cli login --host <your KissOPS host>
+#   PROBE_URL=http://web:8000 kissops-cli apply --ingest-url http://kissops:8080 --out .env
+#   docker compose up
+#
+# Values may reference ${NAME} variables, read from the shell, then from a
+# .env file next to this one.
+
+project: demos-django
+name: "Demos: django"
+
+monitors:
+  uptime:
+    - name: django-uptime
+      url: ${PROBE_URL}
+      timeout: 10s
+      expected_status: 200
+  cron:                          # pinged by crons/run_pingers.py, same KISSOPS_DSN
+    - name: django-healthy
+      every: 60s
+      grace: 30s
+    - name: django-flaky
+      every: 60s
+      grace: 30s
+
+backups:                         # sources posted by backups/run_backups.py
+  - source: django-postgres-nightly
+    every: 4h
+    grace: 30m
+  - source: django-media-weekly
+    every: 4h
+    grace: 30m
+
+browser:                         # public DSN for the storefront's JavaScript; not a secret
+  origins: []                    # any origin: the demo is served from a changing host
+
+alerts:
+  # The demo sends alerts straight from shop/alerts_emit.py, POSTing to
+  # /v1/alerts with the KISSOPS_DSN's ingest token as the Bearer credential
+  # (routed straight to the project's policy) — no routing key needed.
+  # Managing an empty list (not leaving the section commented out) still
+  # matters: it lets `--prune` revoke the stale `django-default` routing
+  # keys the old provisioning script left behind.
+  routing_keys: []

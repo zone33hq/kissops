@@ -1,0 +1,9 @@
+{
+  "group_hash": "2331b9ecc25114fb93cebd494308216f07d91fba0114be8bb446771e28c990c5",
+  "title": "Cannot read properties of undefined (reading 'items')",
+  "culprit": "assets/checkout-\u003ch\u003e.js",
+  "platform": "javascript",
+  "frames_count": 3,
+  "exc_type": "TypeError",
+  "exc_value": "Cannot read properties of undefined (reading 'items')"
+}

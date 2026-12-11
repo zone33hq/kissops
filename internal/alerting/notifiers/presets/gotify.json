@@ -1,0 +1,17 @@
+{
+  "id": "gotify", "label": "Gotify", "order": 60,
+  "description": "Self-hosted push notifications.",
+  "docs": "https://gotify.net/docs/pushmsg",
+  "method": "POST",
+  "url_template": "{{.Params.server}}/message",
+  "url_fixed": true,
+  "headers": [
+    {"key": "X-Gotify-Key", "value": "{{.Params.token}}"}
+  ],
+  "body_template": "{\"title\": {{printf \"[%s] %s\" .Alert.Severity .Alert.Title | json}}, \"message\": {{printf \"%s\\n%s\" .Alert.Summary .Alert.Link | json}}, \"priority\": {{if eq .Alert.Severity \"critical\"}}8{{else}}4{{end}}}",
+  "params": [
+    {"key": "server", "label": "Server", "required": true, "placeholder": "https://gotify.example.com"},
+    {"key": "token", "label": "Application token", "secret": true, "required": true, "help": "An application token, not a client token."}
+  ],
+  "sample": {"server": "https://gotify.example.com", "token": "ASampleAppToken"}
+}

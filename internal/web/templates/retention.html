@@ -1,0 +1,74 @@
+{{define "title"}}Data retention · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <h1 class="text-2xl font-semibold mb-1">Data retention</h1>
+  <p class="text-sm text-slate-400 mb-5">
+    How long this instance keeps each kind of data before deleting it for good.
+    A pruner enforces these once a day; deletion is permanent and there is no
+    recycle bin. These settings apply to every project in the organisation.
+  </p>
+
+  {{if .Saved}}
+    <div class="bg-emerald-900/30 border border-emerald-700 text-emerald-200 rounded px-3 py-2 mb-4 text-sm">
+      Retention updated. It takes effect on the next daily prune.
+    </div>
+  {{end}}
+
+  <form method="POST" action="/settings/retention" class="bg-slate-900 border border-slate-800 rounded">
+    <table class="w-full text-sm">
+      <tbody>
+        {{range .Fields}}
+        <tr class="border-b border-slate-800 last:border-b-0">
+          <td class="p-3 align-top">
+            <div class="text-slate-100">{{.Label}}</div>
+            <div class="text-xs text-slate-500 mt-0.5">{{.Help}}</div>
+          </td>
+          <td class="p-3 align-top w-40 text-right whitespace-nowrap">
+            <input type="number" name="{{.Name}}" value="{{.Days}}"
+                   min="{{$.MinDays}}" max="{{$.MaxDays}}" required
+                   class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-24 text-right">
+            <span class="text-xs text-slate-500 ml-1">days</span>
+          </td>
+        </tr>
+        {{end}}
+        <tr class="border-b border-slate-800 last:border-b-0">
+          <td class="p-3 align-top">
+            <div class="text-slate-100">Agent audit log</div>
+            <div class="text-xs text-slate-500 mt-0.5">
+              Every call an AI agent made with an agent key, with the exact response it received.
+              Outputs are copies of what agents received and may outlive the source data's retention.
+            </div>
+          </td>
+          <td class="p-3 align-top w-40 text-right whitespace-nowrap">
+            <select name="agent_audit_days" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+              <option value="15" {{if eq .AgentAuditDays 15}}selected{{end}}>15</option>
+              <option value="30" {{if eq .AgentAuditDays 30}}selected{{end}}>30</option>
+            </select>
+            <span class="text-xs text-slate-500 ml-1">days</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="p-3 border-t border-slate-800 flex items-center gap-3">
+      <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Save retention</button>
+      <span class="text-xs text-slate-500">Between {{.MinDays}} and {{.MaxDays}} days.</span>
+    </div>
+  </form>
+
+  <div class="mt-5 text-xs text-slate-500 space-y-1">
+    <p><strong class="text-slate-400">Shortening a window deletes data on the next prune.</strong>
+       Going from 30 days to 7 removes everything older than 7 days, permanently.</p>
+    <p>Error <em>groups</em> are never pruned — only the individual events under
+       them. A group keeps its title, counts and first/last-seen dates so your
+       history stays readable after the events are gone.</p>
+    <p>Disk space comes back gradually rather than all at once: the pruner hands
+       freed pages back to the operating system in bounded batches, so the file
+       shrinks over the following runs. <a href="/usage" class="underline">Storage &amp; speed</a>
+       shows what is currently reclaimable.</p>
+    <p>On Postgres, whole days are deleted once every organisation on this
+       instance has passed them. Raising a retention stops future deletions
+       at the next daily pass; days already deleted cannot be restored.</p>
+  </div>
+</section>
+{{end}}
+{{template "base" .}}

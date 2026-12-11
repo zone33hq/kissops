@@ -1,0 +1,62 @@
+{{define "title"}}Debug · Request — KissOPS{{end}}
+{{define "content"}}
+<div class="max-w-4xl mx-auto">
+  <a href="/debug/requests" class="text-sky-300 hover:text-slate-100 text-sm">← all requests</a>
+  <h1 class="text-xl font-semibold text-slate-100 mt-2 mb-1">
+    {{if .Capture.Route}}{{.Capture.Route}}{{else}}{{.Capture.Method}} {{.Capture.Path}}{{end}}
+  </h1>
+  <p class="text-sm text-slate-400 mb-4">
+    {{.Capture.Total.Milliseconds}} ms · {{len .Capture.Queries}} queries · status {{.Capture.Status}}
+    {{if .Capture.Dropped}} · <span class="text-amber-400">{{.Capture.Dropped}} dropped past the per-request cap</span>{{end}}
+  </p>
+
+  <p class="text-xs text-slate-500 mb-3">Grouped by normalized SQL, sorted by total time.</p>
+
+  {{if not .Groups}}
+    <p class="text-slate-400 text-sm">This request ran no queries.</p>
+  {{else}}
+  <div class="space-y-2">
+    {{range .Groups}}
+    <div class="border {{if .NPlus1}}border-amber-900/60{{else}}border-slate-800{{end}} rounded p-3">
+      <div class="flex items-baseline justify-between gap-4">
+        <span class="font-mono text-xs text-slate-300 break-all">{{.Norm}}</span>
+        <span class="shrink-0 font-mono text-xs text-slate-400">
+          {{.Count}}× · {{.Total.Milliseconds}} ms{{if gt .Rows 0}} · {{.Rows}} rows{{end}}
+        </span>
+      </div>
+      {{if .NPlus1}}
+      <p class="text-amber-400 text-xs mt-2">
+        {{icon "alert-triangle"}} Ran {{.Count}} times in one request — likely a query inside a loop.
+      </p>
+      {{end}}
+      {{if .Callers}}
+      <p class="text-xs text-slate-500 mt-2 font-mono">from {{range $i, $c := .Callers}}{{if $i}}, {{end}}{{$c}}{{end}}</p>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+
+  <h2 class="text-sm font-semibold text-slate-200 mt-8 mb-2">Statements in order</h2>
+  <div class="space-y-1">
+    {{range $i, $q := .Capture.Queries}}
+    <div class="border border-slate-800 rounded p-2">
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="font-mono text-xs text-slate-400 break-all">{{$q.Norm}}</span>
+        <span class="shrink-0 font-mono text-xs text-slate-500">+{{$q.Offset.Milliseconds}} ms · {{$q.Dur.Milliseconds}} ms</span>
+      </div>
+      {{if $q.Err}}
+      <p class="text-rose-400 text-xs mt-1 whitespace-pre-wrap break-all">error: {{$q.Err}}</p>
+      {{end}}
+      {{if $.ShowExplain}}
+      <button class="text-xs text-sky-300 hover:text-slate-100 mt-1"
+              hx-post="/debug/requests/{{$.Capture.ID}}/explain?i={{$i}}"
+              hx-target="next .plan" hx-swap="innerHTML">explain</button>
+      <div class="plan"></div>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{template "base" .}}

@@ -1,0 +1,103 @@
+{{define "title"}}Rotations · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <header class="flex items-center justify-between mb-4">
+    <h1 class="text-2xl font-semibold">On-Call Rotations</h1>
+  </header>
+
+  <p class="text-sm text-slate-400 mb-6 max-w-2xl">
+    A rotation is an ordered playlist of responders. The person at the top of the list
+    is on call until the next handoff; then the next person takes over, and so on
+    indefinitely. Use the <span class="text-indigo-300">Primary On-Call</span> /
+    <span class="text-indigo-300">Secondary On-Call</span> targets in an escalation
+    policy to page whoever is currently on duty.
+  </p>
+
+  <details class="mb-6 border border-slate-800 rounded p-4">
+    <summary class="cursor-pointer text-sm font-medium text-slate-200">+ Create a new rotation</summary>
+    <form method="POST" action="/rotations" class="mt-4 space-y-3 text-sm">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-xs text-slate-400">Name</span>
+          <input name="name" required placeholder="Backend Team"
+                 class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-400">Cadence</span>
+          <select name="cadence" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+            <option value="weekly">Weekly</option>
+            <option value="daily">Daily</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-400">Handoff day (weekly only)</span>
+          <select name="handoff_day" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+            <option value="monday">Monday</option>
+            <option value="tuesday">Tuesday</option>
+            <option value="wednesday">Wednesday</option>
+            <option value="thursday">Thursday</option>
+            <option value="friday">Friday</option>
+            <option value="saturday">Saturday</option>
+            <option value="sunday">Sunday</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-400">Handoff time</span>
+          <input type="time" name="handoff_time" value="09:00" required
+                 class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-slate-400">Timezone</span>
+          <select name="timezone" class="mt-1 w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5">
+            <option value="Europe/Paris">Europe/Paris</option>
+            <option value="Europe/London">Europe/London</option>
+            <option value="Europe/Berlin">Europe/Berlin</option>
+            <option value="UTC">UTC</option>
+            <option value="America/New_York">America/New_York</option>
+            <option value="America/Los_Angeles">America/Los_Angeles</option>
+            <option value="Asia/Tokyo">Asia/Tokyo</option>
+          </select>
+        </label>
+      </div>
+
+      <p class="text-[11px] text-slate-500">
+        You'll be on call by default — add and reorder your team on the next screen.
+      </p>
+
+      <div class="text-right">
+        <button class="px-3 py-1.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white text-sm">Create rotation</button>
+      </div>
+    </form>
+  </details>
+
+  {{if .Rotations}}
+  <div class="space-y-3">
+    {{range .Rotations}}
+    <article class="border border-slate-800 rounded p-4 flex flex-wrap items-center gap-4">
+      <div class="flex-1 min-w-[16rem]">
+        <a href="/rotations/{{.Rotation.ID}}" class="font-semibold text-slate-100 hover:text-indigo-300">{{.Rotation.Name}}</a>
+        <p class="text-xs text-slate-500 mt-0.5">
+          {{.Rotation.Cadence}}{{if eq .Rotation.Cadence "weekly"}} · handoff {{.Rotation.HandoffDay}}{{end}} at {{.Rotation.HandoffTime}} {{.Rotation.Timezone}}
+          · {{len .Rotation.UserIDs}} responders
+        </p>
+      </div>
+      <div class="text-right text-sm">
+        <p class="text-slate-400 text-xs">Currently on call</p>
+        <p class="font-medium text-slate-100">
+          {{if .PrimaryEmail}}{{.PrimaryEmail}}{{else}}<span class="text-slate-600">—</span>{{end}}
+        </p>
+        {{if .HasOverride}}
+        <p class="text-[11px] text-amber-300 mt-0.5">override until {{.OverrideEndsLocal}}</p>
+        {{end}}
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="border border-dashed border-slate-800 rounded p-8 text-center text-slate-500">
+    No rotations yet. Create one above.
+  </div>
+  {{end}}
+</section>
+{{end}}
+{{template "base" .}}

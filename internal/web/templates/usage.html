@@ -1,0 +1,189 @@
+{{define "title"}}Usage · KissOPS{{end}}
+{{define "content"}}
+<div>
+
+  {{/* ---------- HEADER ---------- */}}
+  <h1 class="text-xl font-semibold text-slate-100 tracking-tight">Usage</h1>
+  <p class="text-sm text-slate-400 mt-1">
+    What KissOPS is storing on your behalf, and how fast each page renders.
+    Render times cover the last {{.WindowHours}}h.
+  </p>
+
+  <div class="flex items-center flex-wrap gap-3 mt-3 text-xs text-slate-500">
+    {{if .HasSnapshot}}
+      <span>Engine <span class="font-mono text-slate-300">{{.Engine}}</span></span>
+      <span class="text-slate-700">·</span>
+      <span>Measured {{.CapturedAt.Format "2 Jan 15:04 MST"}}</span>
+      {{if .ShowRefresh}}
+        <span class="text-slate-700">·</span>
+        <form method="post" action="/usage/refresh" class="inline">
+          <button type="submit"
+                  class="px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 text-xs"
+                  {{if not .RefreshReady}}disabled{{end}}>Measure again</button>
+        </form>
+        {{if not .RefreshReady}}
+          <span>available from {{.NextScanAt.Format "15:04 MST"}}</span>
+        {{end}}
+      {{end}}
+    {{else}}
+      <span>No measurement yet — the first scan runs shortly after startup.</span>
+    {{end}}
+  </div>
+
+  {{if gt .Dropped 0}}
+    <p class="mt-4 px-3 py-2 rounded border border-amber-900/60 bg-amber-950/20 text-amber-300 text-xs">
+      {{.Dropped}} observations were dropped after the route cap was reached, so
+      the render times below don't cover every route.
+    </p>
+  {{end}}
+
+  {{/* ---------- HEADLINE FIGURES ---------- */}}
+  {{if and .ShowGlobal .HasSnapshot}}
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mt-6">
+    <div class="rounded border border-slate-800 bg-slate-900 p-4">
+      <div class="text-xs uppercase tracking-wider text-slate-500">Live data</div>
+      <div class="text-2xl font-semibold text-slate-100 tabular-nums mt-1">{{humanBytes .TotalBytes}}</div>
+      <div class="text-xs text-slate-500 mt-1">across every table</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-900 p-4">
+      <div class="text-xs uppercase tracking-wider text-slate-500">Reclaimable</div>
+      <div class="text-2xl font-semibold tabular-nums mt-1 {{if gt .ReclaimPct 25}}text-amber-300{{else}}text-slate-100{{end}}">{{.ReclaimPct}}%</div>
+      <div class="text-xs text-slate-500 mt-1">{{humanBytes .Reclaimable}} deleted but not released</div>
+    </div>
+    <div class="rounded border border-slate-800 bg-slate-900 p-4">
+      <div class="text-xs uppercase tracking-wider text-slate-500">Measured</div>
+      <div class="text-2xl font-semibold text-slate-100 tabular-nums mt-1">{{.CapturedAt.Format "15:04"}}</div>
+      <div class="text-xs text-slate-500 mt-1">{{.CapturedAt.Format "2 Jan 2006"}}</div>
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---------- BY SURFACE ---------- */}}
+  <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider mt-8">By surface</h2>
+  <p class="text-xs text-slate-500 mt-1 mb-3">
+    {{if .ShowGlobal}}
+      Storage is this instance's total, exact. Render times are measured for your organisation.
+    {{else}}
+      Render times only — this instance is shared with other organisations, so
+      storage isn't broken out per surface here.
+    {{end}}
+  </p>
+
+  <div class="overflow-x-auto rounded border border-slate-800">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900 text-slate-500 text-xs uppercase tracking-wide">
+        <tr>
+          <th class="text-left px-3 py-2">Surface</th>
+          {{if .ShowGlobal}}
+          <th class="text-left px-3 py-2 w-40">Share</th>
+          <th class="text-right px-3 py-2">Size</th>
+          <th class="text-right px-3 py-2">Rows</th>
+          {{end}}
+          <th class="text-right px-3 py-2">Samples</th>
+          <th class="text-right px-3 py-2">p50</th>
+          <th class="text-right px-3 py-2">p95</th>
+          <th class="text-right px-3 py-2">max</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/60">
+      {{$showGlobal := .ShowGlobal}}
+      {{$total := .SurfacesTotal}}
+      {{range .Surfaces}}
+        <tr class="hover:bg-slate-900/50">
+          <td class="px-3 py-2 text-slate-200">{{.Name}}</td>
+          {{if $showGlobal}}
+          {{/* The bar is the point of this table: it turns "which surface owns
+               the disk" into something you see rather than compute. */}}
+          <td class="px-3 py-2">
+            <div class="h-1 w-full bg-slate-800 rounded-full relative">
+              <div class="h-1 bg-sky-400 rounded-full" style="width:{{pctOf .TotalBytes $total}}%"></div>
+            </div>
+          </td>
+          <td class="px-3 py-2 text-right text-slate-300 font-mono tabular-nums">{{humanBytes .TotalBytes}}</td>
+          <td class="px-3 py-2 text-right text-slate-400 font-mono tabular-nums">{{humanCount .RowCount}}</td>
+          {{end}}
+          <td class="px-3 py-2 text-right text-slate-400 font-mono tabular-nums">{{humanCount .SampleCount}}</td>
+          <td class="px-3 py-2 text-right text-slate-400 font-mono tabular-nums">{{.P50MS}}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums {{if gt .P95MS 1000}}text-rose-400{{else if gt .P95MS 500}}text-amber-400{{else}}text-slate-300{{end}}">{{.P95MS}}</td>
+          <td class="px-3 py-2 text-right text-slate-500 font-mono tabular-nums">{{.MaxMS}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-slate-600 mt-2">Render times in milliseconds.</p>
+
+  {{/* ---------- RETENTION ---------- */}}
+  <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider mt-8">How long data is kept</h2>
+  <p class="text-xs text-slate-500 mt-1 mb-3">
+    The tables KissOPS writes, and what removes their rows. Nothing here grows
+    without a reason you can read.
+  </p>
+
+  <div class="overflow-x-auto rounded border border-slate-800">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900 text-slate-500 text-xs uppercase tracking-wide">
+        <tr>
+          <th class="text-left px-3 py-2">Data</th>
+          <th class="text-left px-3 py-2">Table</th>
+          <th class="text-right px-3 py-2">Kept</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/60">
+      {{range .Retention}}
+        <tr class="bg-slate-900">
+          <td colspan="3" class="px-3 py-2 text-xs text-slate-400">
+            <span class="font-semibold text-slate-200">{{.Title}}</span> · {{.Blurb}}
+            {{if .Editable}}<a href="/settings/retention" class="text-sky-300 hover:underline">Change</a>{{end}}
+          </td>
+        </tr>
+        {{range .Rows}}
+        <tr class="hover:bg-slate-900/50">
+          <td class="px-3 py-2 text-slate-300">{{.Note}}</td>
+          <td class="px-3 py-2 font-mono text-xs text-slate-400">{{.Table}}</td>
+          <td class="px-3 py-2 text-right text-slate-300 font-mono tabular-nums">{{if .Kept}}{{.Kept}}{{else}}—{{end}}</td>
+        </tr>
+        {{end}}
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-slate-600 mt-2">
+    Configuration is kept until you delete it: {{range $i, $t := .ConfigTables}}{{if $i}}, {{end}}<span class="font-mono">{{$t}}</span>{{end}}.
+  </p>
+
+  {{/* ---------- ALL TABLES ---------- */}}
+  {{if and .ShowGlobal .HasSnapshot}}
+  <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider mt-8">Every table</h2>
+  <p class="text-xs text-slate-500 mt-1 mb-3">
+    Ground truth, sorted as measured. Index size larger than data usually means
+    a table carries more indexes than its access pattern needs.
+  </p>
+
+  <div class="overflow-x-auto rounded border border-slate-800">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900 text-slate-500 text-xs uppercase tracking-wide">
+        <tr>
+          <th class="text-left px-3 py-2">Table</th>
+          <th class="text-right px-3 py-2">Rows</th>
+          <th class="text-right px-3 py-2">Data</th>
+          <th class="text-right px-3 py-2">Index</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/60">
+      {{range .Tables}}
+        <tr class="hover:bg-slate-900/50">
+          <td class="px-3 py-2 font-mono text-xs text-slate-300">{{.Table}}</td>
+          <td class="px-3 py-2 text-right text-slate-400 font-mono tabular-nums">{{humanCount .RowCount}}</td>
+          <td class="px-3 py-2 text-right text-slate-300 font-mono tabular-nums">{{humanBytes .DataBytes}}</td>
+          <td class="px-3 py-2 text-right font-mono tabular-nums {{if gt .IndexBytes .DataBytes}}text-amber-400{{else}}text-slate-400{{end}}">{{humanBytes .IndexBytes}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+
+</div>
+{{end}}
+{{template "base" .}}

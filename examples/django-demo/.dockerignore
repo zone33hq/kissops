@@ -1,0 +1,5 @@
+# The demo image (.github/workflows/demo-image.yml) is built from this directory:
+# keep local state and secrets out of it.
+.env
+*.sqlite3
+__pycache__/

@@ -1,0 +1,22 @@
+[Unit]
+Description=KissOPS Vitals Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/kissops-agent.env
+ExecStart=/usr/local/bin/kissops-agent
+Restart=on-failure
+RestartSec=10s
+StateDirectory=kissops-agent
+MemoryMax=64M
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kissops-agent
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,227 @@
+{{define "title"}}Monitors · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <h1 class="text-2xl font-semibold mb-3">Monitors</h1>
+  {{if not .CurrentProjectID}}
+  <p class="text-xs text-slate-500 mb-4">Pick a project in the header to add checks.</p>
+  {{end}}
+
+  {{/* ---------------- KIND SWITCHER + ADD FORMS ---------------- */}}
+  {{if .CurrentProjectID}}
+  <div class="flex gap-2 mb-2 text-xs" id="monitor-kind-tabs">
+    <button type="button" data-kind="uptime" class="kind-tab text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded">HTTP</button>
+    <button type="button" data-kind="cron" class="kind-tab text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded">Heartbeat</button>
+    {{range .Kinds}}<button type="button" data-kind="{{.Name}}" class="kind-tab text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded">{{.Label}}</button>{{end}}
+  </div>
+  <script>
+    document.querySelectorAll('#monitor-kind-tabs [data-kind]').forEach(function (btn) {
+      btn.onclick = function () {
+        document.querySelectorAll('form[data-kind]').forEach(function (f) { f.hidden = f.dataset.kind !== btn.dataset.kind; });
+      };
+    });
+  </script>
+
+  <form id="uptime-form" data-kind="uptime" method="POST" action="/monitors"
+        class="mb-4 bg-slate-900 border border-slate-800 rounded p-3 text-xs space-y-2">
+    <input type="hidden" name="project_id" value="{{.CurrentProjectID}}">
+    <input type="hidden" name="kind" value="uptime">
+    <input type="hidden" name="grace_window_seconds" value="30">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-2 items-end">
+      <label class="flex flex-col text-slate-400">Name
+        <input name="name" required placeholder="api-checkout" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      </label>
+      <label class="flex flex-col text-slate-400">URL
+        <input name="url" type="url" required placeholder="https://api.example.com/healthz" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      </label>
+      <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-white">Add uptime check</button>
+    </div>
+    <details class="text-slate-400">
+      <summary class="cursor-pointer text-slate-500 hover:text-slate-300">Advanced</summary>
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2">
+        <label class="flex flex-col">Method
+          <select name="method" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+            <option value="GET">GET</option><option value="HEAD">HEAD</option>
+          </select>
+        </label>
+        <label class="flex flex-col">Expected status
+          <input name="expected_status" type="number" min="100" max="599" value="200" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        </label>
+        <label class="flex flex-col">Probe every (s)
+          <input name="expected_every_seconds" type="number" min="10" value="60" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        </label>
+        <label class="flex flex-col">Timeout (s)
+          <input name="timeout_seconds" type="number" min="1" max="30" value="10" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        </label>
+        <label class="flex flex-col col-span-2 md:col-span-1">Body must contain
+          <input name="body_contains" placeholder="Add to cart" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        </label>
+        <label class="flex flex-col">Uptime target (%)
+          <input name="slo_target" type="number" step="0.01" min="0" max="100" placeholder="99.95" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        </label>
+      </div>
+      <p class="text-[10px] text-slate-600 mt-1">Body match is optional: a 200 with a broken page still counts as up without it.</p>
+      <p class="text-[10px] text-slate-600">Uptime target is optional: leave it blank and the 90-day figure is still measured, just without an error budget beside it.</p>
+    </details>
+  </form>
+
+  <form id="cron-form" data-kind="cron" hidden method="POST" action="/monitors"
+        class="mb-4 bg-slate-900 border border-slate-800 rounded p-3 text-xs space-y-2">
+    <input type="hidden" name="project_id" value="{{.CurrentProjectID}}">
+    <input type="hidden" name="kind" value="cron">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+      <label class="flex flex-col text-slate-400">Name
+        <input name="name" required placeholder="nightly-backup" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      </label>
+      <label class="flex flex-col text-slate-400">Runs every
+        <select name="expected_every_seconds" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+          <option value="300">5 minutes</option>
+          <option value="900">15 minutes</option>
+          <option value="3600">1 hour</option>
+          <option value="21600">6 hours</option>
+          <option value="86400" selected>24 hours</option>
+          <option value="604800">7 days</option>
+        </select>
+      </label>
+      <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-white">Add cron check</button>
+    </div>
+    <details class="text-slate-400">
+      <summary class="cursor-pointer text-slate-500 hover:text-slate-300">Advanced</summary>
+      <label class="flex flex-col mt-2 md:w-48">Grace window (s)
+        <input name="grace_window_seconds" type="number" min="0" value="3600" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      </label>
+    </details>
+    <p class="text-[10px] text-slate-500">After creating, you get a unique ping URL. Curl it at the end of every successful run.</p>
+  </form>
+
+  {{range .Kinds}}
+  <form method="POST" action="/monitors" data-kind="{{.Name}}" hidden
+        class="mb-4 bg-slate-900 border border-slate-800 rounded p-3 text-xs space-y-2">
+    <input type="hidden" name="kind" value="{{.Name}}">
+    <input type="hidden" name="project_id" value="{{$.CurrentProjectID}}">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
+      <label class="flex flex-col text-slate-400">Name
+        <input name="name" required class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+      </label>
+      {{range .Fields}}
+      <label class="flex flex-col text-slate-400">{{.Label}}{{if .Required}} *{{end}}
+        {{if eq .Type "select"}}
+        <select name="cfg_{{.Key}}" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+          {{$d := .Default}}{{range .Options}}<option value="{{.}}" {{if eq . $d}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        {{else}}
+        <input name="cfg_{{.Key}}" value="{{.Default}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}} {{if eq .Type "number"}}type="number"{{end}} class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+        {{end}}
+        {{if .Help}}<span class="text-[10px] text-slate-500">{{.Help}}</span>{{end}}
+      </label>
+      {{end}}
+      <label class="flex flex-col text-slate-400">Check every
+        <select name="expected_every_seconds" class="bg-slate-950 border border-slate-700 rounded px-2 py-1">
+          <option value="60">1 minute</option>
+          <option value="300" selected>5 minutes</option>
+          <option value="900">15 minutes</option>
+          <option value="3600">1 hour</option>
+        </select>
+      </label>
+    </div>
+    <button class="mt-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-white">Add {{.Label}} monitor</button>
+  </form>
+  {{end}}
+  {{end}}
+
+  {{/* ---------------- UPTIME ---------------- */}}
+  <h2 class="text-lg font-semibold mt-6 mb-1">Uptime checks</h2>
+  <p class="text-xs text-slate-400 mb-3">Active probes from KissOPS. Failures page the on-call rotation. Worst first.</p>
+
+  <div class="divide-y divide-slate-900">
+  {{range .Uptime}}
+    <div class="py-2.5">
+      {{/* Line 1: the live answer — state (+ duration in that state), name,
+           90d uptime, exact p95 from the raw 24h events, TLS, sparkline,
+           alert pill, delete. Nothing here needs a hover to read. */}}
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span class="whitespace-nowrap font-medium
+          {{if eq .State "ok"}}text-emerald-400
+          {{else if eq .State "waiting"}}text-slate-400
+          {{else if eq .State "unmeasured"}}text-amber-400
+          {{else}}text-rose-400{{end}}"
+          {{if .LastPing}}title="last ping {{.LastPing.Format "2006-01-02 15:04:05 UTC"}}"{{end}}>
+          &#9679; {{.State.Label .Kind}}{{if .StateDuration}} {{.StateDuration}}{{end}}
+        </span>
+        <span>{{.Name}}</span>
+        {{if not $.CurrentProjectID}}<a href="/monitors?project={{.ProjectID}}" class="font-mono text-[11px] text-slate-400 hover:text-indigo-300">{{index $.ProjectSlugs .ProjectID}}</a>{{end}}
+        {{if .Uptime90}}
+          <span class="tabular-nums {{if .Uptime90OK}}text-slate-300{{else}}text-amber-400{{end}}"
+                title="Measured over the last 90 days{{if .SLOTarget}} · target {{printf "%.2f%%" (deref64 .SLOTarget)}}{{end}}">{{.Uptime90}}</span>
+        {{end}}
+        {{if .HasP95}}<span class="text-slate-400 tabular-nums">p95 {{.P95MS}} ms</span>{{end}}
+        {{if eq .TLSColor "ok"}}<span class="text-emerald-400 tabular-nums">TLS {{.TLSDays}}d</span>
+        {{else if eq .TLSColor "warn"}}<span class="text-amber-400 tabular-nums" title="{{.TLSExpiresAt.Format "2006-01-02"}}">TLS {{.TLSDays}}d</span>
+        {{else if eq .TLSColor "crit"}}{{if lt .TLSDays 0}}<span class="text-rose-500" title="{{.TLSExpiresAt.Format "2006-01-02"}}">TLS expired</span>{{else}}<span class="text-rose-500 tabular-nums" title="{{.TLSExpiresAt.Format "2006-01-02"}}">TLS {{.TLSDays}}d</span>{{end}}
+        {{end}}
+        {{if .Sparkline}}
+        <svg viewBox="0 0 80 24" class="w-16 h-5 shrink-0 stroke-indigo-400 fill-none" aria-label="24h response time">
+          <polyline points="{{.Sparkline}}" stroke-width="1.5"></polyline>
+          <title>{{.LastDurationMS}}ms now{{if .Latency90d}} · {{.Latency90d}}{{end}}</title>
+        </svg>
+        {{end}}
+        {{if .OpenAlertID}}<a href="/alerts/{{.OpenAlertID}}" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-900 text-rose-200 hover:bg-rose-800">alert open</a>{{end}}
+        <form method="POST" action="/monitors/{{.ID}}/delete" class="ml-auto shrink-0"
+              onsubmit="return confirm({{if gt .WiredComponents 0}}'Wired to {{.WiredComponents}} status-page component(s). Delete anyway?'{{else}}'Delete uptime check?'{{end}})">
+          <button class="text-rose-400 hover:text-rose-300 text-xs">delete</button>
+        </form>
+      </div>
+      {{/* Line 2: configuration, dimmed — set once, rarely reread. */}}
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+        {{if .Target}}<span class="font-mono break-all {{if or .KindUnavailable .ConfigInvalid}}text-amber-400{{else}}text-slate-500{{end}}">{{.Target}}</span>
+        {{else}}<a href="{{.URL}}" target="_blank" rel="noopener" class="font-mono break-all text-indigo-300/80 hover:text-indigo-200">{{.URL}}</a>{{end}}
+        <span>
+          {{if eq .Kind "uptime"}}· {{.Method}}&rarr;{{.ExpectedStatus}} every {{humanDur .ExpectedEvery}} · {{.TimeoutSeconds}}s timeout
+          {{else}}· every {{humanDur .ExpectedEvery}}{{end}}
+        </span>
+        {{if gt .WiredComponents 0}}<span class="text-amber-500">wired to {{.WiredComponents}}</span>{{end}}
+      </div>
+      {{/* Line 3: only while failing. */}}
+      {{if .Detail}}<div class="text-rose-300 text-xs mt-0.5">{{.Detail}}</div>{{end}}
+    </div>
+  {{else}}
+    <div class="text-slate-500 py-4 text-sm">No uptime checks yet.</div>
+  {{end}}
+  </div>
+
+  {{/* ---------------- CRON ---------------- */}}
+  <h2 class="text-lg font-semibold mt-10 mb-1">Cron / heartbeat checks</h2>
+  <p class="text-xs text-slate-400 mb-3">Passive heartbeats your jobs send to KissOPS. Misses raise a non-paging alert for next-morning fix. Worst first.</p>
+
+  <div class="divide-y divide-slate-900">
+  {{range .Cron}}
+    <div class="py-2.5">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span class="whitespace-nowrap font-medium
+          {{if eq .State "ok"}}text-emerald-400
+          {{else if eq .State "waiting"}}text-slate-400
+          {{else if eq .State "unmeasured"}}text-amber-400
+          {{else}}text-rose-400{{end}}"
+          {{if .LastPing}}title="last ping {{.LastPing.Format "2006-01-02 15:04:05 UTC"}}"{{end}}>
+          &#9679; {{.State.Label .Kind}}{{if .StateDuration}} {{.StateDuration}}{{end}}
+        </span>
+        <span>{{.Name}}</span>
+        {{if not $.CurrentProjectID}}<a href="/monitors?project={{.ProjectID}}" class="font-mono text-[11px] text-slate-400 hover:text-indigo-300">{{index $.ProjectSlugs .ProjectID}}</a>{{end}}
+        {{if .OpenAlertID}}<a href="/alerts/{{.OpenAlertID}}" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-900 text-rose-200 hover:bg-rose-800">alert open</a>{{end}}
+        <form method="POST" action="/monitors/{{.ID}}/delete" class="ml-auto shrink-0"
+              onsubmit="return confirm({{if gt .WiredComponents 0}}'Wired to {{.WiredComponents}} status-page component(s). Delete anyway?'{{else}}'Delete cron check?'{{end}})">
+          <button class="text-rose-400 hover:text-rose-300 text-xs">delete</button>
+        </form>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+        <span>· every {{humanDur .ExpectedEvery}} · grace {{humanDur .GraceWindow}}</span>
+        <span class="font-mono break-all">{{if $.OrgManager}}{{$.Host}}/ping/{{.Token}}{{else}}{{$.Host}}/ping/{{slice .Token 0 6}}…{{end}}</span>
+        {{if gt .WiredComponents 0}}<span class="text-amber-500">wired to {{.WiredComponents}}</span>{{end}}
+      </div>
+    </div>
+  {{else}}
+    <div class="text-slate-500 py-4 text-sm">No cron checks yet.</div>
+  {{end}}
+  </div>
+</section>
+{{end}}
+{{template "base" .}}

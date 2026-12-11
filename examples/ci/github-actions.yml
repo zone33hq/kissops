@@ -1,0 +1,105 @@
+# KissOPS monitoring as code in GitHub Actions. Copy this file to
+# .github/workflows/kissops.yml, next to your kissops.yaml.
+#
+# Settings → Secrets and variables → Actions:
+#   variables  KISSOPS_HOST       your KissOPS URL, e.g. https://kissops.example.com
+#              APP_URL            what ${APP_URL} in kissops.yaml resolves to
+#   secrets    KISSOPS_TOKEN      kissops-cli apikey create --name github-ci | gh secret set KISSOPS_TOKEN
+#              SLACK_WEBHOOK_URL  what ${SLACK_WEBHOOK_URL} in kissops.yaml resolves to
+#
+# In GitHub Actions, kissops-cli apply masks every secret in the log, appends
+# KISSOPS_DSN to $GITHUB_ENV for the next steps and writes the plan to the job
+# summary. KISSOPS_DSN is the same on every run: there is nothing to store.
+# The secrets are given only to the steps that run kissops.
+name: kissops
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+
+# One run per ref at a time; a running apply is never cancelled.
+concurrency:
+  group: kissops-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# bash -eo pipefail rather than the default bash -e: a failed download fails
+# `curl … | sh` in the install step, not a later step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  KISSOPS_HOST: ${{ vars.KISSOPS_HOST }}
+
+jobs:
+  # The plan of a pull request, in its job summary. Pull requests from forks
+  # get no secrets, so the job fails for them.
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the kissops-cli
+        run: |
+          curl -fsSL "$KISSOPS_HOST/dl/install-cli.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Plan
+        env:
+          KISSOPS_TOKEN: ${{ secrets.KISSOPS_TOKEN }}
+          APP_URL: ${{ vars.APP_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: kissops-cli apply --dry-run
+
+  apply:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the kissops-cli
+        run: |
+          curl -fsSL "$KISSOPS_HOST/dl/install-cli.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Apply kissops.yaml
+        env:
+          KISSOPS_TOKEN: ${{ secrets.KISSOPS_TOKEN }}
+          APP_URL: ${{ vars.APP_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: kissops-cli apply
+      # Placeholder: hand KISSOPS_DSN to your application here, e.g.
+      # (KISSOPS_PUBLIC_DSN, set too when kissops.yaml declares `browser:`, is
+      # not a secret: it can go to a bundler variable or a repo variable.)
+      #   fly secrets set KISSOPS_DSN="$KISSOPS_DSN"
+      #   kubectl create secret generic kissops --from-literal=KISSOPS_DSN="$KISSOPS_DSN" --dry-run=client -o yaml | kubectl apply -f -
+      - name: Deploy
+        run: |
+          test -n "$KISSOPS_DSN"
+          echo "KISSOPS_DSN is set for this step (masked in the log): deploy with it."
+
+  # Weekly: fails when the server no longer matches kissops.yaml.
+  drift:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the kissops-cli
+        run: |
+          curl -fsSL "$KISSOPS_HOST/dl/install-cli.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check for drift
+        env:
+          KISSOPS_TOKEN: ${{ secrets.KISSOPS_TOKEN }}
+          APP_URL: ${{ vars.APP_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          status=0
+          kissops-cli apply --dry-run --detailed-exitcode || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::error::The KissOPS server no longer matches kissops.yaml: see the plan above, then run kissops-cli apply."
+          fi
+          exit "$status"

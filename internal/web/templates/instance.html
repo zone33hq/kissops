@@ -1,0 +1,142 @@
+{{define "title"}}Instance · KissOPS{{end}}
+{{define "content"}}
+<section class="max-w-3xl">
+  <h1 class="text-2xl font-semibold mb-1">This instance</h1>
+  <p class="text-sm text-slate-400 mb-4">
+    The build this server is running. Quote these three values in any support
+    request — they are the first thing anyone will ask for, and a support
+    bundle carries the same triple in its manifest.
+  </p>
+
+  <dl class="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+    <dt class="text-slate-400">Product</dt><dd>KissOPS</dd>
+    <dt class="text-slate-400">Version</dt><dd class="font-mono">{{.Build.Version}}</dd>
+    <dt class="text-slate-400">Commit</dt><dd class="font-mono">{{.Build.Commit}}</dd>
+    <dt class="text-slate-400">Built</dt><dd class="font-mono">{{.Build.BuildTime}}</dd>
+  </dl>
+
+  {{if .HealthEnabled}}
+  <div class="mt-6 pt-6 border-t border-slate-800">
+    <h2 class="text-lg font-semibold mb-1">Health</h2>
+    <p class="text-sm text-slate-400 mb-4">
+      The support bundle's checks, run against this instance when you opened
+      this page. Reload to run them again.
+    </p>
+    {{with .HealthError}}<p class="text-sm text-amber-400" data-health-error>{{.}}</p>{{end}}
+    {{if .Health}}
+    <ul class="divide-y divide-slate-800 text-sm">
+      {{range .Health}}
+      <li class="py-2 flex gap-4" data-rule="{{.Rule}}" data-status="{{.Status}}">
+        <span class="w-28 shrink-0 font-medium
+          {{if eq (printf "%s" .Status) "ok"}}text-green-400{{else if eq (printf "%s" .Status) "warn"}}text-amber-400{{else if eq (printf "%s" .Status) "fail"}}text-red-400{{else}}text-slate-500{{end}}"
+          >{{- if eq (printf "%s" .Status) "ok" -}}OK{{- else if eq (printf "%s" .Status) "warn" -}}Warning{{- else if eq (printf "%s" .Status) "fail" -}}Failing{{- else -}}Not evaluated{{- end -}}</span>
+        <div class="min-w-0">
+          <div class="font-mono">{{.Rule}}</div>
+          {{with .Detail}}<div class="text-slate-400">{{.}}</div>{{end}}
+          {{with .Remedy}}<div class="text-slate-300">→ {{.}}</div>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if .DatabaseEnabled}}
+  <div class="mt-6 pt-6 border-t border-slate-800" data-database>
+    <h2 class="text-lg font-semibold mb-1">Database</h2>
+    {{with .DB}}
+    <p class="text-sm text-slate-400 mb-4">
+      <span class="font-mono text-slate-300">{{.Engine}}</span>, measured {{.CapturedAt.UTC.Format "2006-01-02 15:04"}} UTC:
+      {{humanBytes .TotalBytes}}, of which {{humanBytes .ReclaimableBytes}} ({{$.DBReclaimPct}}%) is
+      {{if eq .Engine "postgres"}}dead rows vacuum will reuse{{else}}free pages{{end}}.
+      Full list and a fresh measurement on <a href="/usage" class="text-sky-300 hover:underline">Usage</a>.
+    </p>
+    <div class="overflow-x-auto rounded border border-slate-800">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-900 text-slate-500 text-xs uppercase tracking-wide">
+          <tr>
+            <th class="text-left px-3 py-2">Largest tables</th>
+            <th class="text-right px-3 py-2">Rows</th>
+            <th class="text-right px-3 py-2">Data</th>
+            <th class="text-right px-3 py-2">Index</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60">
+        {{range $.DBTop}}
+          <tr>
+            <td class="px-3 py-2 font-mono text-xs text-slate-300">{{.Table}}</td>
+            <td class="px-3 py-2 text-right text-slate-400 font-mono tabular-nums">{{humanCount .RowCount}}</td>
+            <td class="px-3 py-2 text-right text-slate-300 font-mono tabular-nums">{{humanBytes .DataBytes}}</td>
+            <td class="px-3 py-2 text-right font-mono tabular-nums {{if gt .IndexBytes .DataBytes}}text-amber-400{{else}}text-slate-400{{end}}">{{humanBytes .IndexBytes}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="text-sm text-slate-500">No measurement yet: the first one runs shortly after startup.</p>
+    {{end}}
+    {{if .DBLastRuns}}
+    <p class="text-sm text-slate-400 mt-3" data-last-runs>Last finished:
+      {{range $i, $r := .DBLastRuns}}{{if $i}} · {{end}}{{$r.Label}} {{$r.At.UTC.Format "2006-01-02 15:04"}} UTC{{if $r.Failed}} <span class="text-red-400">(failed)</span>{{end}}{{end}}
+    </p>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if .EventsEnabled}}
+  <div class="mt-6 pt-6 border-t border-slate-800" data-recent-errors>
+    <div class="flex items-baseline gap-4 mb-1">
+      <h2 class="text-lg font-semibold">Recent errors</h2>
+      <a href="/settings/instance" class="text-sm {{if eq .EventsLevel ""}}text-slate-100{{else}}text-slate-400 hover:text-slate-100{{end}}">All</a>
+      <a href="/settings/instance?level=error" class="text-sm {{if eq .EventsLevel "error"}}text-slate-100{{else}}text-slate-400 hover:text-slate-100{{end}}">Errors only</a>
+    </div>
+    <p class="text-sm text-slate-400 mb-4">
+      Warnings and errors this server logged about itself: the newest 200, for
+      at most 30 days. A repeat within a minute is counted on the same line.
+      {{if .EventsDropped}}<span class="text-amber-400">{{.EventsDropped}} dropped since start (queue full or database unavailable).</span>{{end}}
+    </p>
+    {{if .SelfReportOn}}<p class="text-sm text-slate-400 mb-4" data-self-report>Forwarded to KISSOPS_SELF_DSN since start: {{.SelfReportSent}} sent{{if .SelfReportDropped}}, <span class="text-amber-400">{{.SelfReportDropped}} dropped</span>{{end}}.</p>{{end}}
+    {{if .Events}}
+    <ul class="divide-y divide-slate-800 text-sm">
+      {{range .Events}}
+      <li class="py-2 flex gap-4" data-level="{{.Level}}">
+        <span class="w-16 shrink-0 font-medium {{if eq .Level "ERROR"}}text-red-400{{else}}text-amber-400{{end}}">{{.Level}}</span>
+        <div class="min-w-0">
+          <div>{{.Msg}}{{if gt .Repeats 1}} <span class="text-slate-400">×{{.Repeats}}</span>{{end}}</div>
+          <div class="text-slate-400 font-mono text-xs">{{.Site}} · {{.LastAt.UTC.Format "2006-01-02 15:04:05"}} UTC{{range $k, $v := .Attrs}} · {{$k}}={{$v}}{{end}}</div>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="text-sm text-slate-500">Nothing logged.</p>
+    {{end}}
+  </div>
+  {{end}}
+
+  <div class="mt-6 pt-6 border-t border-slate-800">
+    <h2 class="text-lg font-semibold mb-1">Support bundle</h2>
+    <p class="text-sm text-slate-400 mb-4">
+      A tarball of this instance's schema, config values (secrets marked
+      "set", never their values) and recent worker activity, plus a
+      self-diagnosis this box ran against its own state. Open it yourself
+      before sending it anywhere — nothing here requires our involvement to
+      read.
+    </p>
+    <div class="flex items-center gap-3">
+      <a href="/settings/support-bundle" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm font-medium">Download support bundle</a>
+      {{if .SupportSendEnabled}}
+      <button type="button"
+              class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-sm font-medium"
+              hx-post="/settings/support-bundle/send"
+              hx-target="#support-send-result"
+              hx-swap="innerHTML"
+              hx-confirm="Send this bundle to KissOPS support?">Send to KissOPS support</button>
+      {{end}}
+    </div>
+    <div id="support-send-result" class="text-sm mt-2"></div>
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,7 @@
+{
+  "body": "",
+  "headers": {},
+  "host": "https://api.telegram.org",
+  "method": "GET",
+  "url": "/bot123:sample/sendMessage?chat_id=-100123\u0026text=%5Bcritical%5D+checkout%3A+ZeroDivisionError+%E2%80%94+https%3A%2F%2Fops.example%2Falerts%2Fal_golden"
+}

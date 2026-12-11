@@ -1,0 +1,11 @@
+{{define "badge"}}
+{{if .Capture}}
+<a href="/debug/requests/{{.Capture.ID}}"
+   class="debugbar-badge px-3 py-1 rounded-full border text-xs font-mono shadow-lg
+          {{if .Warn}}bg-amber-950/20 border-amber-900/60 text-amber-300{{else}}bg-slate-900 border-slate-700 text-slate-300{{end}}
+         ">
+  {{.Queries}} q · {{.Capture.Total.Milliseconds}} ms{{if .Dupes}} · {{icon "alert-triangle"}} {{.Dupes}} N+1{{end}}
+</a>
+{{end}}
+{{end}}
+{{template "badge" .}}

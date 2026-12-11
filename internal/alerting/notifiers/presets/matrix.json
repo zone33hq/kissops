@@ -1,0 +1,18 @@
+{
+  "id": "matrix", "label": "Matrix", "order": 100,
+  "description": "Bot-posted message to a Matrix room.",
+  "docs": "https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid",
+  "method": "PUT",
+  "url_template": "{{.Params.homeserver}}/_matrix/client/v3/rooms/{{.Params.room | urlquery}}/send/m.room.message/{{.Alert.ID}}-{{.Alert.FiredAt.Unix}}",
+  "url_fixed": true,
+  "headers": [
+    {"key": "Authorization", "value": "Bearer {{.Params.token}}"}
+  ],
+  "body_template": "{\"msgtype\": \"m.text\", \"body\": {{printf \"[%s] %s\\n%s\\n%s\" .Alert.Severity .Alert.Title .Alert.Summary .Alert.Link | json}}}",
+  "params": [
+    {"key": "homeserver", "label": "Homeserver URL", "required": true, "placeholder": "https://matrix.example.org"},
+    {"key": "room", "label": "Room ID", "required": true, "placeholder": "!abc123:example.org"},
+    {"key": "token", "label": "Access token", "secret": true, "required": true, "help": "Access token of the bot user."}
+  ],
+  "sample": {"homeserver": "https://matrix.example.org", "room": "!abc123:example.org", "token": "aSampleMatrixToken"}
+}

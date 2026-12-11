@@ -1,0 +1,32 @@
+# Base images are pinned by digest (Dependabot bumps them); the tag is kept
+# alongside for readability.
+FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS build
+WORKDIR /src
+
+ARG AGENT_VERSION=dev
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -trimpath \
+    -ldflags="-s -w -X main.Version=${AGENT_VERSION}" \
+    -o /out/kissops-agent ./cmd/agent
+RUN mkdir -p /out/state
+
+# Runs as the distroless "nonroot" user (UID/GID 65532). Readings that need
+# root on the host (SMART, some RAID tools) are unavailable from this container;
+# install the agent on the host (install.sh) for those. A bind mount for the
+# state directory must be writable by 65532: chown -R 65532:65532 <dir>.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+WORKDIR /app
+COPY --from=build /out/kissops-agent /app/kissops-agent
+COPY --from=build --chown=65532:65532 /out/state /var/lib/kissops-agent
+VOLUME ["/var/lib/kissops-agent"]
+# Disable update checks by default — apt/yum aren't available in this image
+# and the host filesystem would need to be exposed; KISSOPS_DISABLE_UPDATES_CHECK
+# is preferable when the agent runs as a container.
+ENV KISSOPS_DISABLE_UPDATES_CHECK=1
+USER 65532:65532
+ENTRYPOINT ["/app/kissops-agent"]

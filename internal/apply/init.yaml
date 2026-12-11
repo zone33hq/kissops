@@ -1,0 +1,43 @@
+# yaml-language-server: $schema={{.SchemaURL}}
+#
+# KissOPS monitoring as code.
+#   kissops-cli validate          check this file
+#   kissops-cli apply --dry-run   preview the changes
+#   kissops-cli apply             apply them
+#
+# Values may reference ${NAME} variables, read from the shell, then from a
+# .env file next to this one. Uncomment the sections you need: a list you
+# declare is managed (what it does not name is reported, and deleted with
+# --prune); a section left commented out is not touched.
+
+project: {{.Slug}}
+# name: "My app"                   # display name, used only when the project is created
+
+# monitors:
+#   uptime:                        # HTTP checks KissOPS runs every minute
+#     - name: website
+#       url: ${APP_URL}
+#       timeout: 10s               # 1s to 30s
+#       expected_status: 200
+#       method: GET                # GET, HEAD or POST
+#       body_contains: ""          # text the response must contain
+#   tcp:                           # open a TCP connection every minute
+#     - name: database
+#       host: db.internal:5432
+#   cron:                          # your job pings KissOPS; a late ping opens an alert
+#     - name: nightly-job
+#       every: 24h
+#       grace: 30m
+
+# backups:                         # backup reports expected from each source
+#   - source: postgres-nightly
+#     every: 24h
+#     grace: 1h
+
+# alerts:
+#   # notify:                      # who is told at once when an alert opens
+#   #   - email: oncall@example.com
+#   #   # - slack: ${SLACK_WEBHOOK_URL}  # also discord, teams, webhook: always a ${VARIABLE}
+#   #   # - oncall: Backend Team   # an existing on-call rotation, by name
+#   # policy: "Backend on-call"    # instead of notify: link an existing escalation policy
+#   routing_keys: [ci]             # alert keys, exported as KISSOPS_ALERT_ROUTING_KEY_<NAME>

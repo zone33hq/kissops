@@ -1,0 +1,9 @@
+{
+  "group_hash": "f478c5d3868dae52c4dcdc0d9bceaeb37441e6138800e124e3d87c1c69ea0b64",
+  "title": "undefined method 'name' for nil",
+  "culprit": "app/models/cart.rb in line_items",
+  "platform": "ruby",
+  "frames_count": 3,
+  "exc_type": "NoMethodError",
+  "exc_value": "undefined method 'name' for nil"
+}

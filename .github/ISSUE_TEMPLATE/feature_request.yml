@@ -1,0 +1,45 @@
+name: Feature request
+description: Something KissOPS does not do that you need.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before writing: KissOPS refuses some things on purpose (configurable
+        error fingerprinting, multi-layer rotation calendars, tracing and APM,
+        a query language or dashboard builder). The list and the reasons are in
+        the README, "What it deliberately does not do", and docs/roadmap.md
+        lists what is planned. Arguing against a refusal is welcome: say so
+        below and make the case.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today. The problem matters more than a proposed solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: simplest
+    attributes:
+      label: The simplest thing that would solve it
+      description: KissOPS prefers the smallest workable variant over feature parity with larger tools.
+    validations:
+      required: false
+
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: Workarounds, or the other tool you use for this.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I read "What it deliberately does not do" in the README and docs/roadmap.md.
+          required: true

@@ -1,0 +1,127 @@
+{{define "title"}}New agent key · KissOPS{{end}}
+{{define "content"}}
+<section class="max-w-3xl">
+  <p class="text-sm mb-2"><a href="/settings/agents" class="text-slate-400 hover:text-slate-100">&larr; Agents</a></p>
+  <h1 class="text-2xl font-semibold mb-1">New agent key</h1>
+  <p class="text-sm text-slate-400 mb-4">
+    The key reads only the projects and signals you tick, never more than you can see yourself, and stops working when it expires.
+  </p>
+
+  <div class="bg-amber-900/20 border border-amber-700 text-amber-200 rounded px-3 py-2 mb-5 text-sm">
+    Data read with this key is sent to the AI provider your agent uses.
+  </div>
+
+  {{if .Form.Error}}
+  <div class="bg-rose-900/30 border border-rose-700 text-rose-200 rounded px-3 py-2 mb-4 text-sm" role="alert">{{.Form.Error}}</div>
+  {{end}}
+
+  <form method="POST" action="/settings/agents" class="space-y-5">
+    <label class="block text-sm">
+      <span class="text-slate-300">Name</span>
+      <input name="name" value="{{.Form.Name}}" required maxlength="100" placeholder="laptop-claude"
+             class="mt-1 block w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5">
+    </label>
+
+    <fieldset>
+      <legend class="text-sm text-slate-300 mb-1">Projects</legend>
+      <div class="space-y-1">
+      {{range .Visible}}
+        <label class="flex items-center gap-2 text-sm text-slate-300">
+          <input type="checkbox" name="project_id" value="{{.ID}}" {{if index $.Form.Projects .ID}}checked{{end}}>
+          {{.Name}} <span class="text-xs text-slate-500">{{.Slug}}</span>
+        </label>
+      {{else}}
+        <p class="text-sm text-slate-500">You cannot see any project, so there is nothing to grant.</p>
+      {{end}}
+      </div>
+      <p class="text-xs text-slate-500 mt-1">Only the projects you tick. A project created later is not added.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend class="text-sm text-slate-300 mb-1">Signals</legend>
+      <div class="space-y-1">
+      {{range .Signals}}
+        <label class="flex items-start gap-2 text-sm text-slate-300">
+          <input type="checkbox" name="signal" value="{{.Signal}}" class="mt-1" {{if index $.Form.Signals .Signal}}checked{{end}}>
+          <span>{{.Label}} <span class="text-xs text-slate-500">{{.Help}}</span></span>
+        </label>
+      {{end}}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend class="text-sm text-slate-300 mb-1">Access</legend>
+      <label class="flex items-start gap-2 text-sm text-slate-300">
+        <input type="radio" name="access" value="read" class="mt-1" {{if ne .Form.Access "triage"}}checked{{end}}>
+        <span>Read <span class="text-xs text-slate-500">The agent reads; it changes nothing.</span></span>
+      </label>
+      {{if .CanTriage}}
+      <label class="flex items-start gap-2 text-sm text-slate-300">
+        <input type="radio" name="access" value="triage" class="mt-1" {{if eq .Form.Access "triage"}}checked{{end}}>
+        <span>Triage <span class="text-xs text-slate-500">Also notes, acknowledge, resolve and error status once agent triage ships; until then the key reads.</span></span>
+      </label>
+      {{end}}
+    </fieldset>
+
+    <fieldset>
+      <legend class="text-sm text-slate-300 mb-1">Privacy</legend>
+      <label class="flex items-start gap-2 text-sm text-slate-300">
+        <input type="radio" name="privacy" value="pseudonymize" class="mt-1" {{if ne .Form.Privacy "raw"}}checked{{end}}>
+        <span>Pseudonymized <span class="text-xs text-slate-500">Emails, public IP addresses, phone numbers and IBANs become stable tokens such as ‹email:3f9a1c20b4›. Names and addresses in free text are not detected.</span></span>
+      </label>
+      {{if .CanRaw}}
+      <label class="flex items-start gap-2 text-sm text-slate-300">
+        <input type="radio" name="privacy" value="raw" class="mt-1" {{if eq .Form.Privacy "raw"}}checked{{end}}>
+        <span>Raw <span class="text-xs text-rose-300">Only with a model you run yourself; personal data leaves unmodified; logged.</span></span>
+      </label>
+      {{end}}
+    </fieldset>
+
+    <label class="block text-sm">
+      <span class="text-slate-300">Expires after</span>
+      <select name="days" class="mt-1 block bg-slate-950 border border-slate-700 rounded px-2 py-1.5">
+        {{range .ExpiryDays}}<option value="{{.}}" {{if eq . $.Form.Days}}selected{{end}}>{{.}} days</option>{{end}}
+      </select>
+    </label>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-sm"
+              hx-post="/settings/agents/preview" hx-include="closest form" hx-target="#agent-preview" hx-swap="innerHTML">Preview what this key sees</button>
+      <button class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Create key</button>
+    </div>
+  </form>
+  <div id="agent-preview" class="mt-6"></div>
+</section>
+{{end}}
+{{define "_agent_preview"}}
+<div class="border border-slate-800 rounded bg-slate-900 p-3">
+  <h2 class="text-sm font-semibold text-slate-200 mb-1">What this key sees</h2>
+  {{if .Message}}
+    <p class="text-sm text-slate-400">{{.Message}}</p>
+  {{else}}
+    <p class="text-xs text-slate-400 mb-3">
+      From project <strong class="text-slate-200">{{.Project}}</strong>, with the signals ticked above.
+      {{if .Raw}}This key is <strong class="text-rose-300">raw</strong>: the agent receives what is stored, unmodified.
+      {{else}}Left: what KissOPS stores and you see. Right: what the agent receives.{{end}}
+    </p>
+    {{range .Blocks}}
+    <h3 class="text-xs uppercase tracking-wide text-slate-500 mt-3 mb-1">{{.Title}}</h3>
+    {{if .Empty}}
+      <p class="text-xs text-slate-500">{{.Empty}}</p>
+    {{else}}
+      <div class="grid gap-2 md:grid-cols-2">
+        <div class="min-w-0">
+          <div class="text-xs text-slate-400 mb-1">Stored in KissOPS</div>
+          <pre class="bg-slate-950 border border-slate-800 rounded p-2 text-xs text-slate-300 overflow-auto max-h-96">{{.Stored}}</pre>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs text-slate-400 mb-1">Sent to the agent</div>
+          <pre class="bg-slate-950 border border-slate-800 rounded p-2 text-xs text-slate-300 overflow-auto max-h-96">{{.Sent}}</pre>
+        </div>
+      </div>
+    {{end}}
+    {{end}}
+  {{end}}
+</div>
+{{end}}
+{{template "base" .}}

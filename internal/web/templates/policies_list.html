@@ -1,0 +1,47 @@
+{{define "title"}}Policies · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <div class="flex items-center justify-between mb-3">
+    <h1 class="text-2xl font-semibold">Escalation policies</h1>
+    <a href="/policies/new" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">+ New policy</a>
+  </div>
+
+  <table class="w-full text-sm mb-4">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Name</th>
+        <th class="py-2 pr-3">Stages</th>
+        <th class="py-2 pr-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Policies}}
+      <tr class="border-b border-slate-900 align-top">
+        <td class="py-2 pr-3 font-medium">
+          {{.Name}}
+          {{if .IsDefault}}<span class="text-amber-300 ml-1 text-xs">(default)</span>{{end}}
+        </td>
+        <td class="py-2 pr-3 text-slate-300">
+          {{range .StageSummary}}
+            <div>T+{{.DelayMinutes}}: <span class="text-slate-400">{{.TargetsPreview}}</span></div>
+          {{end}}
+          {{if gt .OverflowCount 0}}<div class="text-slate-500 text-xs">(+{{.OverflowCount}} more stages)</div>{{end}}
+          <div class="text-slate-500 text-xs">({{.StageCount}} {{if eq .StageCount 1}}stage{{else}}stages{{end}})</div>
+        </td>
+        <td class="py-2 pr-3 whitespace-nowrap">
+          <a href="/policies/{{.ID}}/edit" class="text-indigo-300 hover:text-indigo-200 text-xs">edit</a>
+          {{if not .IsDefault}}
+          <form method="POST" action="/policies/{{.ID}}/delete" class="inline ml-2">
+            <button class="text-rose-400 hover:text-rose-300 text-xs" onclick="return confirm('Delete policy \'{{.Name}}\'?')">delete</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+
+  <p class="text-slate-500 text-xs">(default) = used when an alert doesn't specify a policy.</p>
+</section>
+{{end}}
+{{template "base" .}}

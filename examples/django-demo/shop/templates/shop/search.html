@@ -1,0 +1,17 @@
+{% extends "shop/_base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search</h1>
+{% if query %}
+<p class="muted">Results for <em>{{ query }}</em>:</p>
+<ul>
+{% for p in results %}
+  <li><a href="/products/{{ p.slug }}/">{{ p.name }}</a> <span class="muted">{{ p.category }}</span></li>
+{% empty %}
+  <li class="muted">Nothing found.</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="muted">Type a query in the header.</p>
+{% endif %}
+{% endblock %}

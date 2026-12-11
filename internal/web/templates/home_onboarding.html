@@ -1,0 +1,25 @@
+{{define "title"}}Welcome · KissOPS{{end}}
+{{define "content"}}
+<div class="max-w-2xl mx-auto py-12">
+  <h1 class="text-3xl font-semibold mb-3">Let's get your first signal in.</h1>
+  <p class="text-slate-400 mb-8">Each project is one app, one client, or one environment — name it however you'll think of it at 3am.</p>
+
+  <form method="POST" action="/projects" class="bg-slate-900 border border-slate-800 rounded p-4 mb-8 flex gap-3 items-end">
+    <label class="flex-1 flex flex-col text-xs text-slate-400">Project name
+      <input name="name" required autofocus placeholder="e.g. acme-shop, staging, demo"
+             class="bg-slate-950 border border-slate-700 rounded px-3 py-2 mt-1 text-base text-slate-100">
+    </label>
+    <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-sm font-medium">Create →</button>
+  </form>
+
+  <div class="text-xs text-slate-500 leading-relaxed border-l border-slate-800 pl-4">
+    <p class="mb-2 text-slate-400">After creating, you'll see:</p>
+    <ul class="list-disc ml-5 space-y-1">
+      <li>A Sentry-compatible DSN — drop it into any SDK</li>
+      <li>One-line curl to send a test event</li>
+      <li>An AI-agent install prompt for Claude Code, Cursor, or Aider</li>
+    </ul>
+  </div>
+</div>
+{{end}}
+{{template "base" .}}

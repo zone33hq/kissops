@@ -1,0 +1,25 @@
+{{define "title"}}New project · KissOPS{{end}}
+{{define "content"}}
+{{if .Welcome}}
+<div class="bg-indigo-900/30 border border-indigo-700 text-indigo-200 rounded px-3 py-2 mb-4 text-sm">
+  Welcome to your new organisation. Create your first project to get started.
+</div>
+{{end}}
+<a href="/projects" class="text-sm text-slate-400 hover:text-slate-200">← back to projects</a>
+<h1 class="text-2xl font-semibold mt-2 mb-4">New project</h1>
+<form method="POST" action="/projects" class="max-w-md space-y-3">
+  {{if .Error}}<p class="text-red-400 text-sm">{{.Error}}</p>{{end}}
+  <div>
+    <label class="block text-sm text-slate-400 mb-1">Name</label>
+    <input name="name" type="text" required value="{{.Name}}"
+           class="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2">
+  </div>
+  <div>
+    <label class="block text-sm text-slate-400 mb-1">Slug (optional — derived from name if empty)</label>
+    <input name="slug" type="text" pattern="[a-z0-9-]+" value="{{.Slug}}"
+           class="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 font-mono text-sm">
+  </div>
+  <button type="submit" class="px-4 py-2 bg-indigo-600 rounded hover:bg-indigo-500">Create project</button>
+</form>
+{{end}}
+{{template "base" .}}

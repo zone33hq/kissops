@@ -1,0 +1,146 @@
+{{define "title"}}Backup compliance report · {{.Project.Name}} · {{.PeriodLabel}}{{end}}
+{{define "content"}}
+<style>
+  @media print {
+    nav, header, .no-print { display: none !important; }
+    body { background: white !important; color: black !important; }
+    section, article { break-inside: avoid; }
+  }
+</style>
+
+<article class="bg-slate-900 border border-slate-800 rounded p-6 max-w-4xl mx-auto print:bg-white print:border-0">
+  <header class="border-b border-slate-800 pb-3 mb-4">
+    <h1 class="text-2xl font-bold">Backup compliance report</h1>
+    <p class="text-sm text-slate-400 mt-1">
+      Project · <span class="font-mono">{{.Project.Slug}}</span> ({{.Project.Name}})
+      · Period · <span class="font-mono">{{.PeriodLabel}}</span>
+      ({{.PeriodSince.Format "2006-01-02"}} → {{.PeriodUntil.Format "2006-01-02"}})
+    </p>
+    <p class="text-xs text-slate-500">Generated · {{.GeneratedAt.Format "2006-01-02 15:04 MST"}}</p>
+  </header>
+
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">1. Schedule adherence</h2>
+    <table class="w-full text-sm border-collapse">
+      <thead><tr class="border-b border-slate-700">
+        <th class="text-left py-1 pr-3">Source</th>
+        <th class="text-left py-1 pr-3">Expected every</th>
+        <th class="text-right py-1 pr-3">Reports</th>
+        <th class="text-right py-1 pr-3">On time</th>
+        <th class="text-right py-1 pr-3">On-time %</th>
+        <th class="text-right py-1 pr-3">Longest gap</th>
+      </tr></thead>
+      <tbody>
+      {{range .Stats}}
+      <tr class="border-b border-slate-800">
+        <td class="py-1 pr-3 font-mono">{{.Source}}</td>
+        <td class="py-1 pr-3">{{if .Schedule}}{{.Schedule.ExpectedEvery}}{{else}}<span class="text-slate-500">—</span>{{end}}</td>
+        <td class="py-1 pr-3 text-right">{{.ReportCount}}</td>
+        <td class="py-1 pr-3 text-right">{{.OnTimeCount}}</td>
+        <td class="py-1 pr-3 text-right">{{printf "%.1f" .OnTimePct}}%</td>
+        <td class="py-1 pr-3 text-right">{{.LongestGap}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="text-slate-500 py-2 text-sm">No sources in period.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">2. Tamper-evidence (hash-chain verification)</h2>
+    <p class="text-xs text-slate-500 mb-2">Each backup report row chains to its predecessor via <code>sha256(prev_hash || ts || size || body)</code>. Any retroactive edit breaks the chain.</p>
+    <table class="w-full text-sm">
+      <thead><tr class="border-b border-slate-700">
+        <th class="text-left py-1 pr-3">Source</th>
+        <th class="text-right py-1 pr-3">Rows verified</th>
+        <th class="text-left py-1 pr-3">Status</th>
+        <th class="text-left py-1 pr-3 font-mono text-xs">First hash</th>
+        <th class="text-left py-1 pr-3 font-mono text-xs">Last hash</th>
+      </tr></thead>
+      <tbody>
+      {{range .Audits}}
+      <tr class="border-b border-slate-800">
+        <td class="py-1 pr-3 font-mono">{{.Source}}</td>
+        <td class="py-1 pr-3 text-right">{{.RowsVerified}}</td>
+        <td class="py-1 pr-3 {{if eq .Status "VALID"}}text-emerald-400{{else}}text-rose-400 font-semibold{{end}}">
+          {{.Status}}{{if .BrokenAtID}} (broke at row id {{.BrokenAtID}}){{end}}
+        </td>
+        <td class="py-1 pr-3 font-mono text-[10px] text-slate-500">{{if .FirstHash}}{{slice .FirstHash 0 12}}…{{end}}</td>
+        <td class="py-1 pr-3 font-mono text-[10px] text-slate-500">{{if .LastHash}}{{slice .LastHash 0 12}}…{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">3. Retention</h2>
+    <table class="w-full text-sm">
+      <thead><tr class="border-b border-slate-700">
+        <th class="text-left py-1 pr-3">Source</th>
+        <th class="text-right py-1 pr-3">Files</th>
+        <th class="text-right py-1 pr-3">Total size</th>
+        <th class="text-left py-1 pr-3">Oldest</th>
+        <th class="text-left py-1 pr-3">Newest</th>
+      </tr></thead>
+      <tbody>
+      {{range .Stats}}{{if gt .InventoryCount 0}}
+      <tr class="border-b border-slate-800">
+        <td class="py-1 pr-3 font-mono">{{.Source}}</td>
+        <td class="py-1 pr-3 text-right">{{.InventoryCount}}</td>
+        <td class="py-1 pr-3 text-right">{{.InventoryBytes}} B</td>
+        <td class="py-1 pr-3">{{if .Oldest}}{{.Oldest.Format "2006-01-02"}}{{end}}</td>
+        <td class="py-1 pr-3">{{if .Newest}}{{.Newest.Format "2006-01-02"}}{{end}}</td>
+      </tr>
+      {{end}}{{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">4. Late-backup incidents</h2>
+    {{if .Incidents}}
+    <table class="w-full text-sm">
+      <thead><tr class="border-b border-slate-700">
+        <th class="text-left py-1 pr-3">Opened</th>
+        <th class="text-left py-1 pr-3">Source</th>
+        <th class="text-left py-1 pr-3">Summary</th>
+        <th class="text-left py-1 pr-3">Status</th>
+      </tr></thead>
+      <tbody>
+      {{range .Incidents}}
+      <tr class="border-b border-slate-800">
+        <td class="py-1 pr-3 text-xs">{{.OpenedAt.Format "2006-01-02 15:04"}}</td>
+        <td class="py-1 pr-3 font-mono">{{.Source}}</td>
+        <td class="py-1 pr-3 text-xs">{{.Summary}}</td>
+        <td class="py-1 pr-3 text-xs">{{.Status}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="text-slate-500 text-sm">No late-backup incidents during this period.</p>{{end}}
+  </section>
+
+  <section class="mt-10 border-t border-slate-700 pt-4">
+    <h2 class="text-lg font-semibold mb-2">5. Sign-off</h2>
+    <div class="grid grid-cols-2 gap-6 text-sm mt-4">
+      <div>
+        <p class="text-slate-400 mb-8">Reviewer</p>
+        <div class="border-b border-slate-600 h-8"></div>
+        <p class="text-[11px] text-slate-500 mt-1">Name · date</p>
+      </div>
+      <div>
+        <p class="text-slate-400 mb-8">Approver</p>
+        <div class="border-b border-slate-600 h-8"></div>
+        <p class="text-[11px] text-slate-500 mt-1">Name · date</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="text-[10px] text-slate-500 mt-6 no-print">
+    Tip: print to PDF from your browser (Ctrl/Cmd+P) to archive this report alongside ISO27001/SOC2 evidence.
+  </p>
+</article>
+{{end}}
+{{template "base" .}}

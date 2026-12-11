@@ -1,0 +1,79 @@
+# Demo stack: brings up
+#   kissops  — KissOPS binary (self-hosted)
+#   web     — Django demo storefront, points its Sentry SDK at kissops
+#   traffic — sidecar that hammers the storefront with realistic traffic
+#   crons   — sidecar that pings kissops cron monitors on a schedule
+#   backups — sidecar that posts mock backup reports
+#
+# Required env (put it in a .env file next to this compose):
+#   KISSOPS_DSN         the one secret shared by web, crons and backups, e.g.
+#                       http://<ingest_token>@kissops:8080/<dsn_id>
+#   KISSOPS_PUBLIC_DSN  (not a secret) is what the storefront's JavaScript
+#                       reports with; `kissops-cli apply --out .env` writes both.
+#
+# KissOPS boots fresh on first up and provisions an admin user. Log into
+# http://localhost:8080, run `kissops-cli login` + `PROBE_URL=http://web:8000
+# kissops-cli apply --ingest-url http://kissops:8080 --out .env` (see README) to
+# create the project, its monitors and backups, and its DSN — then re-up so
+# the demo can publish events.
+
+services:
+  kissops:
+    build:
+      context: ../..        # repo root
+      dockerfile: examples/django-demo/kissops.Dockerfile
+    environment:
+      DEPLOY_MODE: self_hosted
+      HTTP_ADDR: ":8080"
+      INIT_ADMIN_EMAIL:    "${INIT_ADMIN_EMAIL:-admin@example.com}"
+      INIT_ADMIN_PASSWORD: "${INIT_ADMIN_PASSWORD:-demo-admin-1234}"
+      COOKIE_SECRET:       "${COOKIE_SECRET:-this-cookie-secret-must-be-at-least-32-bytes-long-xx}"
+      SQLITE_PATH: "/data/kissops.db"
+    volumes:
+      - kissops-data:/data
+    ports:
+      - "8080:8080"
+
+  web:
+    build: .
+    depends_on: [kissops]
+    environment:
+      KISSOPS_DSN: "${KISSOPS_DSN:-}"
+      KISSOPS_PUBLIC_DSN: "${KISSOPS_PUBLIC_DSN:-}"
+      ENVIRONMENT: demo
+      RELEASE: demo@dev
+    ports:
+      - "8000:8000"
+
+  traffic:
+    build: ./traffic
+    depends_on: [web]
+    environment:
+      TARGET_URL:  "http://web:8000"
+      RPS:         "${TRAFFIC_RPS:-2}"
+      RUN_SECONDS: "${TRAFFIC_RUN_SECONDS:-0}"
+    restart: unless-stopped
+
+  crons:
+    build: ./crons
+    depends_on: [kissops]
+    environment:
+      KISSOPS_DSN:         "${KISSOPS_DSN:-}"
+      FLAKY_RUN_MINUTES:   "${FLAKY_RUN_MINUTES:-5}"
+      PING_EVERY_SECONDS:  "${PING_EVERY_SECONDS:-60}"
+    restart: unless-stopped
+
+  backups:
+    build: ./backups
+    depends_on: [kissops]
+    environment:
+      KISSOPS_DSN: "${KISSOPS_DSN:-}"
+      # 4h cadence: a report every few minutes floods the Backups page with
+      # datapoints and flaps the LATE badge into an alert storm.
+      BACKUP_HEALTHY_EVERY_SECONDS: "${BACKUP_HEALTHY_EVERY_SECONDS:-14400}"
+      BACKUP_FLAKY_EVERY_SECONDS:   "${BACKUP_FLAKY_EVERY_SECONDS:-14400}"
+      BACKUP_FLAKY_DROP_RATE:       "${BACKUP_FLAKY_DROP_RATE:-0.6}"
+    restart: unless-stopped
+
+volumes:
+  kissops-data:

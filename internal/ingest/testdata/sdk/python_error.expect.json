@@ -1,0 +1,9 @@
+{
+  "group_hash": "14f2d473a730f64410b874b7b7fc071dee8dd8e00a74cbd23c423778c6e538cf",
+  "title": "'missing'",
+  "culprit": "capture.py in checkout",
+  "platform": "python",
+  "frames_count": 2,
+  "exc_type": "KeyError",
+  "exc_value": "'missing'"
+}

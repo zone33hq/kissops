@@ -1,0 +1,114 @@
+{{define "title"}}{{if .Key}}{{.Key.Name}} activity{{else}}Agent activity{{end}} · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <p class="text-sm mb-2"><a href="/settings/agents" class="text-slate-400 hover:text-slate-100">&larr; Agents</a></p>
+  <h1 class="text-2xl font-semibold mb-1">{{if .Key}}Activity of &ldquo;{{.Key.Name}}&rdquo;{{else}}Agent activity{{end}}</h1>
+  <p class="text-sm text-slate-400 mb-4 max-w-3xl">
+    Every call an agent made {{if .Key}}with this key{{else}}with any agent key in this organisation{{end}}:
+    what it asked and the exact response it received. Nothing here can be edited or deleted; calls leave only through data retention.
+    Calls that are not about a single project are shown to their key owner and to owners and admins, never to project-restricted viewers.
+  </p>
+  {{if .Restricted}}
+  <p class="text-xs text-amber-300 mb-3">Your access is limited to some projects, so calls about other projects, or not about a single project, are not shown.</p>
+  {{end}}
+
+  <form method="GET" action="{{.Path}}" class="flex flex-wrap items-end gap-2 mb-4 text-sm">
+    {{if not .Key}}
+    <label class="flex flex-col text-xs text-slate-400">Key
+      <select name="key" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-200">
+        <option value="">All keys</option>
+        {{range .Keys}}<option value="{{.ID}}" {{if eq (print .ID) $.Filter.Key}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </label>
+    {{end}}
+    <label class="flex flex-col text-xs text-slate-400">Tool
+      <input name="tool" value="{{.Filter.Tool}}" placeholder="kissops_status" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-200">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Status
+      <select name="status" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-200">
+        <option value="">Any</option>
+        <option value="ok" {{if eq .Filter.Status "ok"}}selected{{end}}>ok</option>
+        <option value="denied" {{if eq .Filter.Status "denied"}}selected{{end}}>denied</option>
+        <option value="error" {{if eq .Filter.Status "error"}}selected{{end}}>error</option>
+      </select>
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Since
+      <select name="since" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-200">
+        <option value="">Everything kept</option>
+        <option value="1h" {{if eq .Filter.Since "1h"}}selected{{end}}>1 hour</option>
+        <option value="24h" {{if eq .Filter.Since "24h"}}selected{{end}}>24 hours</option>
+        <option value="7d" {{if eq .Filter.Since "7d"}}selected{{end}}>7 days</option>
+      </select>
+    </label>
+    <button class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded">Filter</button>
+  </form>
+
+  <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-slate-400 text-left border-b border-slate-800 text-xs">
+          <th class="p-2">Time (UTC)</th>
+          {{if not .Key}}<th class="p-2">Key</th>{{end}}
+          <th class="p-2">Client</th>
+          <th class="p-2">Tool</th>
+          <th class="p-2">Project</th>
+          <th class="p-2">Input</th>
+          <th class="p-2 text-right">Rows</th>
+          <th class="p-2">Status</th>
+          <th class="p-2 text-right">Duration</th>
+          <th class="p-2 text-right">Bytes</th>
+          <th class="p-2"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .Calls}}
+        <tr data-call="{{.Row.ID}}" class="border-t border-slate-800 align-top">
+          <td class="p-2 text-xs text-slate-400 whitespace-nowrap">{{.Row.Timestamp.Format "2006-01-02 15:04:05"}}</td>
+          {{if not $.Key}}<td class="p-2 text-xs whitespace-nowrap">{{.KeyName}}</td>{{end}}
+          <td class="p-2 text-xs text-slate-400">{{.Row.Client}}</td>
+          <td class="p-2 text-xs font-mono whitespace-nowrap" title="{{.Row.Route}}">{{if .Row.Tool}}{{.Row.Tool}}{{else}}{{.Row.Route}}{{end}}</td>
+          <td class="p-2 text-xs">{{.Project}}</td>
+          <td class="p-2 text-xs font-mono text-slate-400 break-all">{{.Input}}</td>
+          <td class="p-2 text-xs text-right">{{.Row.RowCount}}</td>
+          <td class="p-2 text-xs">
+            <span class="px-1.5 py-0.5 rounded {{if eq .Class "ok"}}bg-emerald-900/40 text-emerald-300{{else if eq .Class "denied"}}bg-amber-900/40 text-amber-300{{else}}bg-rose-900/40 text-rose-300{{end}}">{{.Row.Status}}</span>
+          </td>
+          <td class="p-2 text-xs text-right whitespace-nowrap">{{.Row.DurationMS}} ms</td>
+          <td class="p-2 text-xs text-right whitespace-nowrap">{{humanBytes .Row.OutputBytes}}{{if .Row.OutputTruncated}} <span class="text-amber-300">truncated</span>{{end}}</td>
+          <td class="p-2 text-right">
+            <button type="button" class="text-xs text-indigo-300 hover:text-indigo-200"
+                    hx-get="/settings/agents/{{.Row.KeyID}}/activity/{{.Row.ID}}" hx-target="#call-{{.Row.ID}}" hx-swap="innerHTML">Details</button>
+          </td>
+        </tr>
+        <tr><td id="call-{{.Row.ID}}" colspan="11" class="p-0"></td></tr>
+      {{else}}
+        <tr><td colspan="11" class="p-4 text-slate-500">No calls match.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if .Next}}<p class="mt-3 text-sm"><a id="agent-activity-next" href="{{.Next}}" class="underline text-slate-300 hover:text-slate-100">Older calls &rarr;</a></p>{{end}}
+</section>
+{{end}}
+
+{{define "_agent_call"}}
+<div class="p-3 bg-slate-950 border-t border-slate-800 space-y-3">
+  <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+    <span class="font-mono">{{.Row.Method}} {{.Row.Route}}</span>
+    {{if eq .Row.Privacy "raw"}}<span class="px-1.5 py-0.5 rounded font-semibold bg-rose-900/40 text-rose-300 border border-rose-700">RAW output</span>
+    {{else if eq .Row.Privacy "pseudonymize"}}<span class="px-1.5 py-0.5 rounded bg-emerald-900/40 text-emerald-300">Pseudonymized output</span>{{end}}
+    <span class="break-all">sha256 <span class="font-mono">{{.Row.OutputSHA256}}</span></span>
+  </div>
+  <div class="grid gap-3 md:grid-cols-2">
+    <div class="min-w-0">
+      <div class="text-xs text-slate-400 mb-1">Input</div>
+      <pre class="bg-slate-900 border border-slate-800 rounded p-2 text-xs text-slate-300 overflow-auto max-h-96 whitespace-pre-wrap break-all">{{.Input}}</pre>
+    </div>
+    <div class="min-w-0">
+      <div class="text-xs text-slate-400 mb-1">Output{{if .Row.OutputTruncated}}: the first 256 KB of {{humanBytes .Row.OutputBytes}}{{end}}</div>
+      <pre class="bg-slate-900 border border-slate-800 rounded p-2 text-xs text-slate-300 overflow-auto max-h-96 whitespace-pre-wrap break-all">{{if .Output}}{{.Output}}{{else}}(no output stored){{end}}</pre>
+    </div>
+  </div>
+</div>
+{{end}}
+{{template "base" .}}

@@ -1,0 +1,415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kissops.yaml",
+  "description": "KissOPS monitoring as code, applied with `kissops-cli apply`. Values may reference ${NAME} variables, read from the shell, then from a .env file next to kissops.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project"],
+  "properties": {
+    "project": {
+      "description": "Project slug: lowercase letters, digits and dashes. The project is created on the first apply if it does not exist.",
+      "type": "string",
+      "pattern": "^([a-z0-9][a-z0-9-]*|.*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}.*)$"
+    },
+    "name": {
+      "description": "Display name, used only when the project is created. Default: the slug.",
+      "type": "string"
+    },
+    "monitors": {
+      "description": "Uptime and cron monitors. A list you declare is managed: monitors of that kind it does not name are reported, and deleted with --prune. Omit a list to leave that kind untouched.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uptime": {
+          "description": "HTTP checks KissOPS runs against your URLs every minute.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "url"],
+            "properties": {
+              "name": {
+                "description": "Monitor name, unique across uptime and cron monitors.",
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "description": "URL to check. Must start with http:// or https://.",
+                "type": "string",
+                "pattern": "^(https?://|.*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\})"
+              },
+              "timeout": {
+                "description": "Request timeout in whole seconds, from 1s to 30s. Default: 10s.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "expected_status": {
+                "description": "HTTP status that counts as up. Default: 200.",
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              "method": {
+                "description": "HTTP method: GET, HEAD or POST. Default: GET.",
+                "type": "string",
+                "anyOf": [
+                  {"enum": ["GET", "HEAD", "POST"]},
+                  {"pattern": "\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}"}
+                ]
+              },
+              "body_contains": {
+                "description": "Text the response body must contain. Default: the body is not checked.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "cron": {
+          "description": "Heartbeat monitors: your job pings KissOPS, and a late ping opens an alert.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "every", "grace"],
+            "properties": {
+              "name": {
+                "description": "Monitor name, unique across uptime and cron monitors. The job pings /v1/ping/<name>.",
+                "type": "string",
+                "minLength": 1
+              },
+              "every": {
+                "description": "How often the job pings, in whole seconds, e.g. 90s, 1h or 24h.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "grace": {
+                "description": "How late a ping may be before an alert opens, in whole seconds, e.g. 5m. Must be greater than 0.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              }
+            }
+          }
+        },
+        "dns": {
+          "description": "DNS record monitors.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "record"
+            ],
+            "properties": {
+              "every": {
+                "description": "How often the probe runs, in whole seconds, e.g. 90s, 1h or 24h. Default: 1m.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "expect": {
+                "description": "Up when one answer contains this text.",
+                "type": "string"
+              },
+              "grace": {
+                "description": "How late a check may be before an alert opens, in whole seconds, e.g. 5m. Default: 30s.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "name": {
+                "description": "Monitor name, unique across every monitor kind.",
+                "type": "string",
+                "minLength": 1
+              },
+              "record": {
+                "description": "Name to resolve",
+                "type": "string"
+              },
+              "resolver": {
+                "description": "Leave empty for the system resolver.",
+                "type": "string"
+              },
+              "type": {
+                "description": "Record type",
+                "type": "string",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "A",
+                      "AAAA",
+                      "CNAME",
+                      "MX",
+                      "TXT"
+                    ]
+                  },
+                  {
+                    "pattern": "\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "tcp": {
+          "description": "TCP port monitors.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "host"
+            ],
+            "properties": {
+              "every": {
+                "description": "How often the probe runs, in whole seconds, e.g. 90s, 1h or 24h. Default: 1m.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "grace": {
+                "description": "How late a check may be before an alert opens, in whole seconds, e.g. 5m. Default: 30s.",
+                "type": "string",
+                "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+              },
+              "host": {
+                "description": "Up when a TCP connection opens within the timeout.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Monitor name, unique across every monitor kind.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "backups": {
+      "description": "Expected backups. A declared list is managed: backup schedules it does not name are reported, and deleted with --prune. Omit it to leave backup schedules untouched.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "every"],
+        "properties": {
+          "source": {
+            "description": "Backup source, as named in the backup's reports. Unique.",
+            "type": "string",
+            "minLength": 1
+          },
+          "every": {
+            "description": "How often a backup report is expected, in whole seconds, e.g. 4h or 24h.",
+            "type": "string",
+            "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+          },
+          "grace": {
+            "description": "Extra delay before a missing backup opens an alert, in whole seconds, e.g. 30m. Default: 0.",
+            "type": "string",
+            "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$"
+          }
+        }
+      }
+    },
+    "alerts": {
+      "description": "How the project's alerts are routed: to the targets of notify, or to an existing policy.",
+      "type": "object",
+      "additionalProperties": false,
+      "not": {"required": ["policy", "notify"]},
+      "properties": {
+        "policy": {
+          "description": "Name of an existing escalation policy to link to the project. Omit it to leave the project's policy unchanged. Cannot be combined with notify.",
+          "type": "string",
+          "minLength": 1
+        },
+        "notify": {
+          "description": "Who is notified, at once, when the project opens an alert: at least one target. KissOPS keeps a policy named kissops:<project> with these targets and links the project to it; each email or webhook gets a channel named kissops:<project>:<kind>:<hash>, deleted once it is no longer listed. Objects named kissops:* are managed by kissops.yaml: edits made to them in the UI are overwritten on the next apply. Omit it to leave the project's policy unchanged. Cannot be combined with policy.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "description": "One target: a mapping with exactly one key.",
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "discord": {
+                "description": "Discord webhook URL, as a variable such as ${DISCORD_WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              },
+              "email": {
+                "description": "Email address to notify.",
+                "type": "string",
+                "pattern": "(@|\\$\\{([A-Za-z_][A-Za-z0-9_]*)\\})"
+              },
+              "gotify": {
+                "description": "Self-hosted push notifications.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "server": {
+                    "type": "string",
+                    "description": "Server"
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "An application token, not a client token.",
+                    "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                  }
+                },
+                "required": [
+                  "server",
+                  "token"
+                ]
+              },
+              "matrix": {
+                "description": "Bot-posted message to a Matrix room.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "homeserver": {
+                    "type": "string",
+                    "description": "Homeserver URL"
+                  },
+                  "room": {
+                    "type": "string",
+                    "description": "Room ID"
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "Access token of the bot user.",
+                    "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                  }
+                },
+                "required": [
+                  "homeserver",
+                  "room",
+                  "token"
+                ]
+              },
+              "mattermost": {
+                "description": "Mattermost webhook URL, as a variable such as ${MATTERMOST_WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              },
+              "ntfy": {
+                "description": "Self-hosted or ntfy.sh topic push.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "server": {
+                    "type": "string",
+                    "description": "Server"
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "Only needed for a protected topic.",
+                    "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                  },
+                  "topic": {
+                    "type": "string",
+                    "description": "Topic"
+                  }
+                },
+                "required": [
+                  "server",
+                  "topic"
+                ]
+              },
+              "oncall": {
+                "description": "Name of an existing on-call rotation: whoever is on call is notified by email.",
+                "type": "string",
+                "minLength": 1
+              },
+              "pushover": {
+                "description": "Push notifications to phone and desktop.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "API token of your application",
+                    "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                  },
+                  "user": {
+                    "type": "string",
+                    "description": "User or group key"
+                  }
+                },
+                "required": [
+                  "token",
+                  "user"
+                ]
+              },
+              "rocketchat": {
+                "description": "Rocket.Chat webhook URL, as a variable such as ${ROCKETCHAT_WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              },
+              "slack": {
+                "description": "Slack webhook URL, as a variable such as ${SLACK_WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              },
+              "teams": {
+                "description": "Microsoft Teams webhook URL, as a variable such as ${TEAMS_WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              },
+              "telegram": {
+                "description": "Bot token and chat id.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chat_id": {
+                    "type": "string",
+                    "description": "Chat id"
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "From @BotFather.",
+                    "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                  }
+                },
+                "required": [
+                  "chat_id",
+                  "token"
+                ]
+              },
+              "webhook": {
+                "description": "URL of your own webhook, called for each alert, as a variable such as ${WEBHOOK_URL}: kissops.yaml is meant to be committed, the URL is a secret.",
+                "type": "string",
+                "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+              }
+            }
+          }
+        },
+        "routing_keys": {
+          "description": "Named routing keys for tools that open alerts (CI, scripts). Each key's token is exported as KISSOPS_ALERT_ROUTING_KEY_<NAME>. A declared list is managed: active keys it does not name are reported, and revoked with --prune.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "browser": {
+      "description": "The project's public DSN for browser SDKs. Present (even empty) means kissops-cli apply keeps one active public key named kissops:browser with these origins and exports it as KISSOPS_PUBLIC_DSN, which is safe to ship in a bundle: it can only send error events, at most 120 a minute, and only from the listed origins. Absent means public keys are not managed.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origins": {
+          "description": "Origins the key accepts events from: exact origins (https://app.example.com, port included when non-default) or host wildcards (*.example.com). Empty means any origin.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?|\\*\\.[A-Za-z0-9.-]+|.*\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}.*)$"
+          }
+        }
+      }
+    }
+  }
+}

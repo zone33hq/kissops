@@ -1,0 +1,9 @@
+{
+  "group_hash": "a8352c3de2c92d8202a999c9d5a0f09b5736db46e399d9835433678be8c0c440",
+  "title": "Cannot read properties of undefined (reading 'map')",
+  "culprit": "tmp.Mzoh4t6iJa/node/capture.mjs in renderCart",
+  "platform": "node",
+  "frames_count": 10,
+  "exc_type": "TypeError",
+  "exc_value": "Cannot read properties of undefined (reading 'map')"
+}

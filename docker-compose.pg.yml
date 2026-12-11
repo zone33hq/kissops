@@ -1,0 +1,107 @@
+# KissOPS on Postgres — the SaaS and paid-on-prem topology.
+#
+# The default docker-compose.yml is the single-binary SQLite edition and stays
+# that way: one file, no database server, nothing to operate. This file is for
+# installs that need row-level tenant isolation or more than one box's worth of
+# events.
+#
+# Postgres runs here in the stack rather than as a managed service, which means
+# two things are yours: tuning (the command args below, not a console) and
+# getting backups off the box. The `backup` service below takes a daily
+# pg_dump into ./backups (newest 7 kept) and reports it to KISSOPS_SELF_DSN;
+# copy that directory elsewhere, or add WAL archiving if a day of loss is too
+# much. Restore: see README "Backups".
+services:
+  kissops:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HTTP_ADDR: ":8080"
+      KISSOPS_BACKEND: postgres
+      # The app role: NOBYPASSRLS and not a table owner, so row-level security
+      # actually applies to it.
+      KISSOPS_PG_URL: postgres://kissops_app:${PG_APP_PASSWORD}@postgres:5432/kissops?sslmode=disable
+      # The privileged role: runs migrations, pre-auth credential lookups and
+      # instance-wide maintenance.
+      KISSOPS_PG_ADMIN_URL: postgres://kissops:${PG_PASSWORD}@postgres:5432/kissops?sslmode=disable
+    expose: ["8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kissops
+      POSTGRES_DB: kissops
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    # Not published: only the app and Caddy are on this network, and a Postgres
+    # reachable from the internet is how installs get owned.
+    expose: ["5432"]
+    command:
+      - postgres
+      # Sized for a 16 vCPU / 64 GB box. On something smaller, shared_buffers
+      # wants to be about 25% of RAM and work_mem correspondingly lower.
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - max_wal_size=8GB
+      # Event ingest is write-heavy and WAL is the first thing to saturate the
+      # disk; lz4 costs a little CPU and saves a lot of bytes.
+      - -c
+      - wal_compression=lz4
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - autovacuum_max_workers=6
+      - -c
+      - default_statistics_target=200
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kissops -d kissops"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Daily pg_dump: the server image has no pg_dump, so it runs here
+  # (deploy/backup/pg-backup.sh). Reads KISSOPS_SELF_DSN and
+  # KISSOPS_BACKUP_KEEP from .env.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PGHOST: postgres
+      PGUSER: kissops
+      PGPASSWORD: ${PG_PASSWORD}
+      PGDATABASE: kissops
+    entrypoint: ["sh", "/pg-backup.sh"]
+    volumes:
+      - ./deploy/backup/pg-backup.sh:/pg-backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [kissops]
+
+volumes:
+  pg-data:
+  caddy-data:
+  caddy-config:

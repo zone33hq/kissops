@@ -1,0 +1,46 @@
+{{define "title"}}Home · KissOPS{{end}}
+{{define "content"}}
+<section class="mb-6 flex items-end justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold">All projects</h1>
+    <p class="text-sm text-slate-400 mt-1">{{len .Summaries}} project{{if ne (len .Summaries) 1}}s{{end}} · {{.Now.Format "2006-01-02 15:04 MST"}}</p>
+  </div>
+  <a href="/projects/new" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm font-medium">+ New project</a>
+</section>
+
+<section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+  {{range .Summaries}}
+  <a href="/projects/{{.Project.ID}}/warroom"
+     class="block rounded border bg-slate-900/60 p-4 hover:bg-slate-900 transition
+       {{if eq .Status "ok"}}border-emerald-900/40{{end}}
+       {{if eq .Status "warn"}}border-amber-900/60{{end}}
+       {{if eq .Status "crit"}}border-rose-900/60{{end}}
+       {{if eq .Status "setup"}}border-slate-800{{end}}">
+    <header class="flex items-start justify-between mb-3 gap-2">
+      <div class="min-w-0">
+        <h2 class="text-base font-semibold text-slate-100 truncate">{{.Project.Name}}</h2>
+        <code class="text-[11px] text-slate-500 font-mono">{{.Project.Slug}}</code>
+      </div>
+      <span class="shrink-0 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded
+        {{if eq .Status "ok"}}bg-emerald-900/40 text-emerald-300{{end}}
+        {{if eq .Status "warn"}}bg-amber-900/40 text-amber-300{{end}}
+        {{if eq .Status "crit"}}bg-rose-900/40 text-rose-300{{end}}
+        {{if eq .Status "setup"}}bg-slate-800 text-slate-400{{end}}">{{.StatusLabel}}</span>
+    </header>
+    <ul class="space-y-1.5 text-xs font-mono">
+      {{range .Cards}}
+        <li class="flex items-baseline justify-between gap-3">
+          <span class="text-slate-500 shrink-0">{{.Title}}</span>
+          <span class="text-right truncate
+            {{if eq .BadgeKind "crit"}}text-rose-300{{end}}
+            {{if eq .BadgeKind "warn"}}text-amber-300{{end}}
+            {{if eq .BadgeKind "setup"}}text-slate-500{{end}}
+            {{if eq .BadgeKind "ok"}}text-slate-200{{end}}">{{.Primary}}</span>
+        </li>
+      {{end}}
+    </ul>
+  </a>
+  {{end}}
+</section>
+{{end}}
+{{template "base" .}}

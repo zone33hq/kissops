@@ -1,0 +1,22 @@
+# Weekly update PRs for the Go modules, the pinned GitHub Actions (by commit
+# SHA, version in the trailing comment) and the Dockerfiles' base images (by
+# digest).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      golang-x:
+        patterns: ["golang.org/x/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

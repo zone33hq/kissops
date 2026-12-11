@@ -1,0 +1,1 @@
+{"name":"capture","private":true,"type":"module","dependencies":{"@sentry/node":"^8"}}

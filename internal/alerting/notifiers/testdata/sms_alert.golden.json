@@ -1,0 +1,8 @@
+{
+  "message": "[CRITICAL] checkout: ZeroDivisionError — https://ops.example/alerts/al_golden",
+  "noStopClause": true,
+  "receivers": [
+    "+33612345678"
+  ],
+  "sender": "KissOPS"
+}

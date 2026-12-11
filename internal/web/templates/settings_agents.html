@@ -1,0 +1,86 @@
+{{define "title"}}Agents · KissOPS{{end}}
+{{define "content"}}
+<section>
+  <div class="flex flex-wrap items-center gap-3 mb-1">
+    <h1 class="text-2xl font-semibold">Agents</h1>
+    <div class="flex-1"></div>
+    {{if .Manager}}<a href="/settings/agents/activity" class="text-sm text-slate-300 hover:text-slate-100 underline">All agent activity</a>{{end}}
+    <a href="/settings/agents/new" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">New agent key</a>
+  </div>
+  <p class="text-sm text-slate-400 mb-5 max-w-3xl">
+    An agent key (<code>kagt_</code>) lets an AI agent such as Claude Code read this organisation's
+    errors, logs, alerts, monitors and hosts through <code>kissops-cli mcp</code>.
+    A key is yours: it never reads more than you can, and it is revoked if you leave.
+    {{if .Manager}}As an owner or admin you see, and can revoke, every member's keys.{{else}}You see your own keys.{{end}}
+  </p>
+
+  {{if .Revoked}}
+  <div class="bg-emerald-900/30 border border-emerald-700 text-emerald-200 rounded px-3 py-2 mb-4 text-sm">
+    Key revoked. An agent using it is refused from its next call.
+  </div>
+  {{end}}
+
+  <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-slate-400 text-left border-b border-slate-800">
+          <th class="p-3">Name</th>
+          <th class="p-3">Owner</th>
+          <th class="p-3">Projects</th>
+          <th class="p-3">Signals</th>
+          <th class="p-3">Access</th>
+          <th class="p-3">Privacy</th>
+          <th class="p-3">Last used</th>
+          <th class="p-3">Expires</th>
+          <th class="p-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .Keys}}
+        <tr data-key="{{.Key.ID}}" class="border-b border-slate-800 last:border-b-0 align-top{{if ne .Status "active"}} opacity-50{{end}}">
+          <td class="p-3 whitespace-nowrap">
+            <div class="text-slate-100">{{.Key.Name}}</div>
+            <div class="font-mono text-xs text-slate-500">{{.Key.Prefix}}&hellip;</div>
+            {{if .Reduced}}<div class="text-xs text-amber-300" title="The owner's role or project access shrank since this key was created, so it now reads less than it was granted.">reduced</div>{{end}}
+          </td>
+          <td class="p-3 text-xs">{{.Owner}}</td>
+          <td class="p-3 text-xs">{{range $i, $p := .Projects}}{{if $i}}, {{end}}{{$p}}{{end}}{{if .Hidden}} <span class="text-slate-500">+{{.Hidden}} hidden</span>{{end}}</td>
+          <td class="p-3 text-xs">{{range $i, $s := .Key.Grant.Signals}}{{if $i}}, {{end}}{{$s}}{{end}}</td>
+          <td class="p-3">
+            {{if eq .Key.Grant.Access "triage"}}<span class="px-1.5 py-0.5 rounded text-xs bg-indigo-900/40 text-indigo-300">Triage</span>
+            {{else}}<span class="px-1.5 py-0.5 rounded text-xs bg-slate-800 text-slate-300">Read</span>{{end}}
+          </td>
+          <td class="p-3">
+            {{if eq .Key.Grant.Privacy "raw"}}<span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-rose-900/40 text-rose-300 border border-rose-700">RAW</span>
+            {{else}}<span class="px-1.5 py-0.5 rounded text-xs bg-emerald-900/40 text-emerald-300">Pseudonymized</span>{{end}}
+          </td>
+          <td class="p-3 text-xs whitespace-nowrap">{{if .Key.LastUsedAt}}{{ago (deref .Key.LastUsedAt)}}{{else}}never{{end}}</td>
+          <td class="p-3 text-xs whitespace-nowrap">
+            {{if eq .Status "revoked"}}revoked{{else if eq .Status "expired"}}expired{{else}}{{.Key.ExpiresAt.Format "2006-01-02"}}{{end}}
+          </td>
+          <td class="p-3 text-right whitespace-nowrap">
+            <a href="/settings/agents/{{.Key.ID}}/activity" class="text-xs text-indigo-300 hover:text-indigo-200">Activity</a>
+            {{if .CanRevoke}}
+            <form method="POST" action="/settings/agents/{{.Key.ID}}/revoke" class="inline ml-3"
+                  onsubmit="return confirm('Revoke this key? An agent using it is refused from its next call.')">
+              <button class="text-xs text-rose-400 hover:text-rose-300">Revoke</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="9" class="p-4 text-slate-500">No agent keys yet. <a href="/settings/agents/new" class="underline">Create one</a> to let an AI agent debug with KissOPS.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="mt-5 text-xs text-slate-500 space-y-1 max-w-3xl">
+    <p>Every call an agent makes is recorded with its input and the exact response it received.</p>
+    <p>Pseudonymized keys turn emails, public IP addresses, phone numbers and IBANs into stable tokens such as
+       <code>‹email:3f9a1c20b4›</code>. Names and addresses written in free text are not detected, and pseudonymized
+       data is still personal data.</p>
+  </div>
+</section>
+{{end}}
+{{template "base" .}}

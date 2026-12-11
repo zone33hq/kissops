@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Every commit of a pull request carries a Signed-off-by line (the DCO, see
+  # CONTRIBUTING.md).
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Signed-off-by on every commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git show -s --format=%B "$c" | grep -q '^Signed-off-by: '; then
+              echo "::error::commit $c has no Signed-off-by line (git commit -s)"; missing=1
+            fi
+          done
+          exit $missing
+
+  # The fast one. SQLite only, no services — this is what gates every push, so
+  # it has to stay quick and dependency-free.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go build ./...
+      - run: go vet ./...
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l ./cmd ./internal)
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt needed:"; echo "$unformatted"; exit 1
+          fi
+      # The archive's bucket integration test skips itself unless
+      # KISSOPS_TEST_S3_ENDPOINT is set, so these pass through empty on a fork
+      # or before the secrets exist, and the gated test runs once they do.
+      - run: go test -race -count=1 -timeout 30m ./...
+        env:
+          KISSOPS_TEST_S3_ENDPOINT: ${{ secrets.KISSOPS_TEST_S3_ENDPOINT }}
+          KISSOPS_TEST_S3_REGION: ${{ secrets.KISSOPS_TEST_S3_REGION }}
+          KISSOPS_TEST_S3_BUCKET: ${{ secrets.KISSOPS_TEST_S3_BUCKET }}
+          KISSOPS_TEST_S3_ACCESS_KEY: ${{ secrets.KISSOPS_TEST_S3_ACCESS_KEY }}
+          KISSOPS_TEST_S3_SECRET_KEY: ${{ secrets.KISSOPS_TEST_S3_SECRET_KEY }}
+
+  # The other engine, and the only one with a real tenant boundary. Runs the
+  # storage suite, the cross-tenant probes in internal/app, the apptest
+  # fixture and every in-process journey against a real Postgres: the
+  # consolidated baseline, the shared query code under the Postgres dialect,
+  # and the row-level-security isolation tests.
+  test-pg:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: kissops_test
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kissops_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: tenant-boundary suite on Postgres
+        env:
+          KISSOPS_TEST_PG_URL: postgres://postgres:test@localhost:55432/kissops_test?sslmode=disable
+          # An unscoped tenant-path statement fails the build here instead of
+          # quietly returning nothing, so every test below is also a
+          # tenant-scope test. Off in production by design — a forgotten scope
+          # should render an empty page, not take the instance down.
+          KISSOPS_RLS_STRICT: "1"
+        # internal/support carries the support bundle's poison-pill proof,
+        # which seeds a real install with recognisable customer data and greps
+        # the collected bytes for it. Its Postgres half skips without
+        # KISSOPS_TEST_PG_URL, so without this the "no customer data reaches a
+        # bundle" guarantee was enforced on one of the two backends.
+        run: go test -count=1 ./internal/storage/... ./internal/app/... ./internal/apptest/... ./internal/e2e/... ./internal/apply/... ./internal/support/...
+
+  # The repository's .golangci.yml, with the same golangci-lint as `make lint`.
+  # Built with this module's Go rather than downloaded: a prebuilt v1 binary is
+  # compiled with an older Go and refuses to load a go1.26 module.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8 run --timeout 10m
+
+  # Known vulnerabilities in the code paths the binaries actually reach, in
+  # both the dependencies and the Go standard library of the pinned toolchain.
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  # Two backends only stay in step if something checks. A schema change that
+  # lands in one engine's migrations and not the other is the failure mode this
+  # exists to catch.
+  schema-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test -count=1 -run TestMigrationParity ./internal/storage/...

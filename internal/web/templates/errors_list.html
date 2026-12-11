@@ -1,0 +1,137 @@
+{{define "title"}}Errors · KissOPS{{end}}
+{{define "content"}}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">Error groups</h1>
+</div>
+
+<form method="GET" class="flex flex-wrap gap-2 mb-4 text-sm">
+  <input type="text" name="q" value="{{.Q}}" placeholder="Search title…"
+         class="bg-slate-900 border border-slate-700 rounded px-3 py-2 w-64">
+  <select name="status" class="bg-slate-900 border border-slate-700 rounded px-3 py-2">
+    <option value="" {{if eq .Status ""}}selected{{end}}>Open</option>
+    <option value="snoozed" {{if eq .Status "snoozed"}}selected{{end}}>Snoozed</option>
+    <option value="resolved" {{if eq .Status "resolved"}}selected{{end}}>Resolved</option>
+    <option value="muted" {{if eq .Status "muted"}}selected{{end}}>Muted</option>
+    <option value="any" {{if eq .Status "any"}}selected{{end}}>All statuses</option>
+  </select>
+  <select name="since" class="bg-slate-900 border border-slate-700 rounded px-3 py-2">
+    <option value="" {{if eq .Since ""}}selected{{end}}>All time</option>
+    <option value="1h" {{if eq .Since "1h"}}selected{{end}}>Last 1 hour</option>
+    <option value="24h" {{if eq .Since "24h"}}selected{{end}}>Last 24 hours</option>
+    <option value="168h" {{if eq .Since "168h"}}selected{{end}}>Last 7 days</option>
+    <option value="720h" {{if eq .Since "720h"}}selected{{end}}>Last 30 days</option>
+  </select>
+  <select name="source" class="bg-slate-900 border border-slate-700 rounded px-3 py-2">
+    <option value="" {{if eq .Source ""}}selected{{end}}>Server + browser</option>
+    <option value="server" {{if eq .Source "server"}}selected{{end}}>Server</option>
+    <option value="browser" {{if eq .Source "browser"}}selected{{end}}>Browser</option>
+  </select>
+  <button type="submit" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded px-3 py-2">Filter</button>
+  {{if or .Q .ProjectID .Status .Since .Source .Regression}}<a href="/errors" class="text-slate-400 underline self-center">reset</a>{{end}}
+</form>
+
+{{/* Regression chip row — preserves the rest of the query string so the chip
+     selection survives status/since/q changes already typed into the form. */}}
+<div class="flex flex-wrap gap-1.5 mb-4 text-xs">
+  <a href="?q={{.Q}}&project={{.ProjectID}}&status={{.Status}}&since={{.Since}}&source={{.Source}}"
+     class="px-2 py-1 rounded border {{if eq .Regression ""}}bg-indigo-600 text-white border-indigo-500{{else}}bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800{{end}}">all</a>
+  <a href="?q={{.Q}}&project={{.ProjectID}}&status={{.Status}}&since={{.Since}}&source={{.Source}}&regression=new"
+     title="First seen within the last 7 days"
+     class="px-2 py-1 rounded border {{if eq .Regression "new"}}bg-amber-600 text-white border-amber-500{{else}}bg-slate-900 text-amber-300 border-amber-900/40 hover:bg-amber-950/30{{end}}">New</a>
+  <a href="?q={{.Q}}&project={{.ProjectID}}&status={{.Status}}&since={{.Since}}&source={{.Source}}&regression=resurfaced"
+     title="Returned after 48h of quiet"
+     class="px-2 py-1 rounded border {{if eq .Regression "resurfaced"}}bg-rose-600 text-white border-rose-500{{else}}bg-slate-900 text-rose-300 border-rose-900/40 hover:bg-rose-950/30{{end}}">Resurfaced</a>
+</div>
+
+{{if not .Groups}}
+  {{if or .Q .Status .Since .Source}}
+    <p class="text-slate-400">No errors match. Try clearing filters or expanding the time range.</p>
+  {{else if .ProjectID}}
+    <div class="border border-slate-800 rounded p-6 bg-slate-900/40 max-w-2xl">
+      <p class="text-slate-200 text-base mb-2">No errors yet — quiet is good.</p>
+      <p class="text-slate-400 text-sm mb-4">If you're still wiring this project up, the DSN, test-event button, and AI install prompt all live on the project page.</p>
+      <a href="/projects/{{.ProjectID}}" class="inline-block px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm font-medium">Open project setup →</a>
+    </div>
+  {{else}}
+    <div class="border border-slate-800 rounded p-6 bg-slate-900/40 max-w-2xl">
+      <p class="text-slate-200 text-base mb-2">No errors across any project.</p>
+      <p class="text-slate-400 text-sm mb-4">Pick a project to see its DSN, send a test event, or create a new one.</p>
+      <a href="/projects" class="inline-block px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-sm font-medium">Manage projects →</a>
+    </div>
+  {{end}}
+{{else}}
+<table class="w-full text-sm">
+  <thead class="text-left text-slate-400 border-b border-slate-800">
+    <tr>
+      <th class="py-2 pr-3">Title</th>
+      {{if not $.CurrentProjectID}}<th class="pr-3 w-32">Project</th>{{end}}
+      <th class="pr-3 w-24">24h</th>
+      <th class="pr-3 w-20 text-right">Events</th>
+      <th class="pr-3 w-32">Status</th>
+      <th class="pr-3 w-40">First seen</th>
+      <th class="pr-3 w-40">Last seen</th>
+      <th class="pr-2 w-8">Owner</th>
+      <th class="pr-3 w-24"></th>
+    </tr>
+  </thead>
+  <tbody>
+  {{range .Groups}}
+    <tr class="border-b border-slate-900 hover:bg-slate-900/50">
+      <td class="py-2 pr-3">
+        <a class="text-indigo-400 hover:text-indigo-300" href="/groups/{{.GroupKey}}">{{.Title}}</a>
+        {{if eq .Platform "javascript"}}<span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-mono uppercase tracking-wider" title="Reported by a browser SDK">browser</span>{{end}}
+        {{/* The culprit is what tells two groups apart when they share a
+             normalized title — same exception, different code path. Without it
+             the list shows what reads as a duplicated row. */}}
+        {{if .Culprit}}<div class="text-[11px] text-slate-500 font-mono mt-0.5">{{.Culprit}}</div>{{end}}
+        {{if eq (printf "%s" .Regression) "new"}}<span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono uppercase tracking-wider" title="First seen within the last 7 days">NEW</span>
+        {{else if eq (printf "%s" .Regression) "resurfaced"}}<span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20 font-mono uppercase tracking-wider" title="Returned after at least 48h of silence — likely a deployment regression">RESURFACED</span>{{end}}
+        {{if .IssueURL}}<a href="{{.IssueURL}}" target="_blank" rel="noopener" class="ml-2 text-indigo-300/70 hover:text-indigo-200" title="{{.IssueURL}}">↗</a>{{end}}
+      </td>
+      {{if not $.CurrentProjectID}}<td class="pr-3 align-middle"><a href="/errors?project={{.ProjectID}}" class="font-mono text-[11px] text-slate-400 hover:text-indigo-300">{{index $.ProjectSlugs .ProjectID}}</a></td>{{end}}
+      <td class="pr-3 align-middle">{{if .Sparkline}}{{.Sparkline}}{{end}}</td>
+      <td class="pr-3 text-right">{{.EventCount}}</td>
+      <td class="pr-3">
+        {{if eq .Status "resolved"}}<span class="px-2 py-1 bg-emerald-950 text-emerald-300 rounded text-xs">resolved</span>
+        {{else if eq .Status "muted"}}<span class="px-2 py-1 bg-slate-800 text-slate-400 rounded text-xs">muted</span>
+        {{else if .IsSnoozed}}<span class="px-2 py-1 bg-slate-800 text-slate-300 rounded text-xs" title="snoozed until {{.SnoozedUntil.Format "2006-01-02 15:04 UTC"}}">{{icon "moon"}} snoozed</span>
+        {{else}}<span class="px-2 py-1 bg-rose-950 text-rose-300 rounded text-xs">open</span>{{end}}
+      </td>
+      <td class="pr-3 text-slate-400"><span title="{{.FirstSeen.Format "2006-01-02 15:04 UTC"}}">{{ago .FirstSeen}}</span></td>
+      <td class="pr-3 text-slate-400"><span title="{{.LastSeen.Format "2006-01-02 15:04 UTC"}}">{{ago .LastSeen}}</span></td>
+      <td class="pr-2 align-middle">
+        {{$initials := assigneeInitials .AssigneeUser $.AssigneeEmails}}
+        {{if $initials}}<span title="{{.AssigneeEmail}}"
+          class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-900 text-indigo-200 text-xs font-semibold">{{$initials}}</span>
+        {{else}}<span class="text-slate-600" title="unassigned">—</span>{{end}}
+      </td>
+      <td class="pr-3 text-right">
+        {{if eq .Status "resolved"}}
+          <form method="POST" action="/groups/{{.GroupKey}}/status" class="inline">
+            <input type="hidden" name="status" value="open">
+            <button class="text-slate-400 hover:text-slate-100 text-xs underline">reopen</button>
+          </form>
+        {{else}}
+          <form method="POST" action="/groups/{{.GroupKey}}/status" class="inline">
+            <input type="hidden" name="status" value="resolved">
+            <button class="text-emerald-400 hover:text-emerald-300 text-xs underline">resolve</button>
+          </form>
+        {{end}}
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+
+<div class="flex justify-between mt-4 text-sm text-slate-400">
+  {{if gt .Offset 0}}
+    <a class="text-indigo-400 hover:text-indigo-300" href="?q={{.Q}}&project={{.ProjectID}}&status={{.Status}}&since={{.Since}}&source={{.Source}}&regression={{.Regression}}&offset={{sub .Offset .Limit}}">← previous</a>
+  {{else}}<span></span>{{end}}
+  <span>showing {{add .Offset 1}}–{{add .Offset (len .Groups)}}</span>
+  {{if .HasNext}}
+    <a class="text-indigo-400 hover:text-indigo-300" href="?q={{.Q}}&project={{.ProjectID}}&status={{.Status}}&since={{.Since}}&source={{.Source}}&regression={{.Regression}}&offset={{.NextOffset}}">next →</a>
+  {{else}}<span></span>{{end}}
+</div>
+{{end}}
+{{end}}
+{{template "base" .}}

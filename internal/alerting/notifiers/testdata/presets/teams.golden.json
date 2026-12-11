@@ -1,0 +1,9 @@
+{
+  "body": "{\"@type\":\"MessageCard\",\"@context\":\"https://schema.org/extensions\",\"summary\":\"checkout: ZeroDivisionError\",\"title\":\"[critical] checkout: ZeroDivisionError\",\"text\":\"12 events in 5m across 3 hosts\"}",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "host": "https://hooks.example.test",
+  "method": "POST",
+  "url": "/incoming/XYZ"
+}

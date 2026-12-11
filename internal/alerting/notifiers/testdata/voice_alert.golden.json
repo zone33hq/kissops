@@ -1,0 +1,5 @@
+{
+  "from": "+33999999999",
+  "to": "+33612345678",
+  "voice_start": "https://ops.example/voice/calls/org_golden/al_golden?sig=17f0e0316e90ae11"
+}

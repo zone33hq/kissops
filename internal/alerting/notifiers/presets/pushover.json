@@ -1,0 +1,14 @@
+{
+  "id": "pushover", "label": "Pushover", "order": 70,
+  "description": "Push notifications to phone and desktop.",
+  "docs": "https://pushover.net/api",
+  "method": "POST",
+  "url_template": "https://api.pushover.net/1/messages.json",
+  "url_fixed": true,
+  "body_template": "{\"token\": {{.Params.token | json}}, \"user\": {{.Params.user | json}}, \"title\": {{printf \"[%s] %s\" .Alert.Severity .Alert.Title | json}}, \"message\": {{.Alert.Summary | json}}, \"url\": {{.Alert.Link | json}}, \"priority\": {{if eq .Alert.Severity \"critical\"}}1{{else}}0{{end}}}",
+  "params": [
+    {"key": "token", "label": "API token", "secret": true, "required": true, "help": "API token of your application"},
+    {"key": "user", "label": "User key", "required": true, "help": "User or group key"}
+  ],
+  "sample": {"token": "aSamplePushoverToken", "user": "uSamplePushoverUser"}
+}

@@ -1,0 +1,9 @@
+{
+  "body": "{\"content\": \"**[critical]** checkout: ZeroDivisionError\\n12 events in 5m across 3 hosts\\nhttps://ops.example/alerts/al_golden\"}",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "host": "https://hooks.example.test",
+  "method": "POST",
+  "url": "/incoming/XYZ"
+}

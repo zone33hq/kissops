@@ -1,0 +1,117 @@
+{{define "title"}}{{.Alert.Title}} · Alerts · KissOPS{{end}}
+{{define "content"}}
+<a href="/alerts" class="text-sm text-slate-400 hover:text-slate-200">← back to alerts</a>
+
+<header class="mt-2 mb-4 flex items-start gap-3">
+  <span class="text-2xl leading-none">
+    {{if eq (printf "%s" .Alert.Severity) "critical"}}<span class="text-rose-500">●</span>
+    {{else if eq (printf "%s" .Alert.Severity) "error"}}<span class="text-rose-400">●</span>
+    {{else if eq (printf "%s" .Alert.Severity) "warning"}}<span class="text-amber-400">●</span>
+    {{else}}<span class="text-slate-400">●</span>{{end}}
+  </span>
+  <div class="flex-1">
+    <h1 class="text-2xl font-semibold">{{.Alert.Title}}</h1>
+    {{if .Alert.Summary}}<p class="text-sm text-slate-400 mt-1">{{.Alert.Summary}}</p>{{end}}
+    <p class="text-xs text-slate-500 mt-2">
+      <span class="px-1.5 py-0.5 rounded
+        {{if eq (printf "%s" .Alert.Status) "open"}}bg-rose-900 text-rose-200
+        {{else if eq (printf "%s" .Alert.Status) "acked"}}bg-amber-900 text-amber-200
+        {{else}}bg-emerald-900 text-emerald-200{{end}}">{{.Alert.Status}}</span>
+      · {{if .Alert.TriggerKind}}{{triggerLabel .Alert.TriggerKind}}{{else}}{{.Alert.Source}}{{end}}
+      · open <span title="{{.Alert.OpenedAt.Format "2006-01-02 15:04:05 UTC"}}">{{ago .Alert.OpenedAt}}</span> · last checked <span title="{{.Alert.LastFiredAt.Format "2006-01-02 15:04:05 UTC"}}">{{ago .Alert.LastFiredAt}}</span>
+      {{if and (not .Alert.TriggerKind) (gt .Alert.FiredCount 1)}}· fired {{.Alert.FiredCount}}×{{end}}
+    </p>
+  </div>
+</header>
+
+<section class="mb-4 border border-slate-800 rounded p-3 flex flex-wrap items-center gap-3">
+  {{if eq (printf "%s" .Alert.Status) "open"}}
+    <form method="POST" action="/alerts/{{.Alert.ID}}/ack" class="inline">
+      <button class="text-xs px-2 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white">ack</button>
+    </form>
+    <form method="POST" action="/alerts/{{.Alert.ID}}/resolve" class="inline">
+      <button class="text-xs px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white">resolve</button>
+    </form>
+  {{else if eq (printf "%s" .Alert.Status) "acked"}}
+    <form method="POST" action="/alerts/{{.Alert.ID}}/resolve" class="inline">
+      <button class="text-xs px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white">resolve</button>
+    </form>
+  {{end}}
+
+  <form method="POST" action="/alerts/{{.Alert.ID}}/assign" class="inline flex items-center gap-2">
+    <label class="text-xs text-slate-400">Assignee</label>
+    <select name="user_id" onchange="this.form.requestSubmit()" class="text-xs bg-slate-900 border border-slate-700 rounded px-2 py-1">
+      <option value=""{{if not .HasAssignee}} selected{{end}}>— unassigned —</option>
+      {{range .AssigneeOpts}}
+        <option value="{{.UserID}}"{{if .IsSelected}} selected{{end}}>{{.Email}}</option>
+      {{end}}
+    </select>
+  </form>
+  {{if .HasAssignee}}
+  <form method="POST" action="/alerts/{{.Alert.ID}}/unassign" class="inline">
+    <button class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400">clear</button>
+  </form>
+  {{end}}
+
+  <form method="POST" action="/alerts/{{.Alert.ID}}/link" class="inline flex items-center gap-2 flex-1 min-w-[18rem]">
+    <label class="text-xs text-slate-400">Incident link</label>
+    <input type="url" name="url" value="{{.Alert.IncidentLink}}" placeholder="https://jira/.../KISS-123"
+           onchange="this.form.requestSubmit()"
+           class="text-xs bg-slate-900 border border-slate-700 rounded px-2 py-1 flex-1">
+    <span class="text-[10px] text-slate-500">Enter to save</span>
+  </form>
+</section>
+
+{{if .Alert.IncidentLink}}
+<p class="text-sm mb-4"><a href="{{.Alert.IncidentLink}}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 underline">↗ {{.Alert.IncidentLink}}</a></p>
+{{end}}
+
+<details class="mb-6 border border-slate-800 rounded p-3" {{if .PayloadPretty}}{{else}}hidden{{end}}>
+  <summary class="cursor-pointer text-sm text-slate-300 hover:text-white">Raw payload</summary>
+  <pre class="mt-2 bg-slate-900 rounded p-3 overflow-x-auto text-xs text-slate-200">{{.PayloadPretty}}</pre>
+</details>
+
+<section class="mb-8">
+  <h2 class="text-lg font-semibold mb-3">Activity</h2>
+
+  {{if .CanComment}}
+  <form method="POST" action="/alerts/{{.Alert.ID}}/comments" class="mb-4">
+    <textarea name="body" rows="2" placeholder="Add a note (visible to your team)…"
+              class="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-sm" required></textarea>
+    <div class="mt-2 text-right">
+      <button class="text-xs px-3 py-1.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white">post</button>
+    </div>
+  </form>
+  {{else}}
+  <div class="mb-4 text-xs text-amber-300 border border-amber-900/50 rounded p-2 bg-amber-900/10">
+    Comments and full activity history are available on the Pro plan.
+    <a class="underline ml-1" href="/projects">Upgrade</a>
+  </div>
+  {{end}}
+
+  <ol class="space-y-2 text-sm">
+    {{range .Timeline}}
+    <li class="flex items-start gap-3 border-l-2 border-slate-800 pl-3">
+      <span class="text-xs text-slate-500 w-36 shrink-0">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</span>
+      <span class="text-slate-300">
+        {{if eq .Kind "fired"}}<span class="text-rose-400">fired</span>
+        {{else if eq .Kind "acked"}}<span class="text-amber-400">acked</span> by {{.ActorEmail}}
+        {{else if eq .Kind "resolved"}}<span class="text-emerald-400">resolved</span>{{if .ActorEmail}} by {{.ActorEmail}}{{end}}{{if .Body}} <span class="text-slate-500">({{.Body}})</span>{{end}}
+        {{else if eq .Kind "assigned"}}<span class="text-indigo-300">assigned</span> {{.TargetEmail}} (by {{.ActorEmail}})
+        {{else if eq .Kind "unassigned"}}<span class="text-slate-400">unassigned</span>{{if .TargetEmail}} {{.TargetEmail}}{{end}} (by {{.ActorEmail}})
+        {{else if eq .Kind "commented"}}<span class="text-slate-200">{{.ActorEmail}}:</span> {{.Body}}
+        {{else if eq .Kind "link_set"}}<span class="text-slate-400">link set</span> by {{.ActorEmail}}
+        {{else if eq .Kind "link_cleared"}}<span class="text-slate-400">link cleared</span> by {{.ActorEmail}}
+        {{else if eq .Kind "notified"}}<span class="text-slate-200">notified</span>{{if .TargetEmail}} {{.TargetEmail}}{{end}} <span class="text-slate-500">· {{.Body}}</span>
+        {{else if eq .Kind "notify_failed"}}<span class="text-rose-400">notify failed</span>{{if .TargetEmail}} {{.TargetEmail}}{{end}} <span class="text-slate-500">· {{.Body}}</span>
+        {{else if eq .Kind "stage_skipped"}}<span class="text-slate-500">skipped · {{.Body}}</span>
+        {{else}}{{.Kind}}{{end}}
+      </span>
+    </li>
+    {{else}}
+    <li class="text-slate-500 text-sm">No recorded activity.</li>
+    {{end}}
+  </ol>
+</section>
+{{end}}
+{{template "base" .}}

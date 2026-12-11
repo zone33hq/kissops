@@ -1,0 +1,274 @@
+{{define "title"}}Logs · KissOPS{{end}}
+{{define "content"}}
+{{if not .ProjectID}}
+<section class="mb-4">
+  <h1 class="text-2xl font-semibold mb-4">Logs</h1>
+  {{template "project_picker" (dict "Projects" .Projects "Href" "/logs?project=")}}
+</section>
+{{else}}
+<section class="mb-4">
+  <div class="flex items-baseline justify-between mb-3">
+    <h1 class="text-2xl font-semibold">Logs · {{if .ProjectName}}{{.ProjectName}}{{else}}select project{{end}}</h1>
+    <span class="flex items-center gap-2 text-xs text-slate-400">
+      <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      Live ingest stream
+    </span>
+  </div>
+
+  {{/* Spark strip */}}
+  <div id="logs-sparks"
+       hx-get="/logs/sparks?project={{.ProjectID}}"
+       hx-trigger="every 5s"
+       hx-swap="innerHTML">
+    {{template "_logs_sparks" .}}
+  </div>
+
+  {{/* Filter bar */}}
+  <form method="get" action="/logs" class="flex flex-wrap gap-2 items-end my-3">
+    <input type="hidden" name="project" value="{{.ProjectID}}">
+    <label class="flex flex-col text-xs text-slate-400">Search
+      <input name="q" value="{{.Q}}" placeholder="grep the raw text"
+             class="bg-slate-900 border border-slate-700 rounded px-2 py-1 w-72">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Channel
+      <select name="category" class="bg-slate-900 border border-slate-700 rounded px-2 py-1">
+        <option value="">all</option>
+        <option value="app"    {{if eq .Category "app"}}selected{{end}}>app</option>
+        <option value="access" {{if eq .Category "access"}}selected{{end}}>access</option>
+        <option value="audit"  {{if eq .Category "audit"}}selected{{end}}>audit</option>
+      </select>
+    </label>
+    {{if and (eq .Category "audit") .ArchivedThru}}<a href="/settings/archive" class="self-end text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300" title="immutable copy in bucket">&#128274; archived through {{.ArchivedThru}}</a>{{end}}
+    <label class="flex flex-col text-xs text-slate-400">Level
+      <select name="level" class="bg-slate-900 border border-slate-700 rounded px-2 py-1">
+        <option value="">any</option>
+        {{range $lv := mkslice "debug" "info" "warning" "error" "critical"}}
+        <option value="{{$lv}}" {{if eq $lv $.Level}}selected{{end}}>{{$lv}}</option>
+        {{end}}
+      </select>
+    </label>
+    <div class="flex gap-1 self-end">
+      {{range $win := mkslice "5m" "15m" "1h" "24h" "7d" "30d"}}
+      <a href="?project={{$.ProjectID | urlquery}}&q={{$.Q | urlquery}}&level={{$.Level | urlquery}}&category={{$.Category | urlquery}}&since={{$win}}"
+         title="{{if or (eq $win "7d") (eq $win "30d")}}database plus archive bucket{{else}}live stream{{end}}"
+         class="px-2 py-1 text-xs rounded {{if eq $win $.Since}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300 hover:bg-slate-700{{end}}">{{$win}}</a>
+      {{end}}
+    </div>
+    <details class="self-end" {{if .From}}open{{end}}>
+      <summary class="px-2 py-1 text-xs rounded {{if eq .Since "custom"}}bg-indigo-600 text-white{{else}}bg-slate-800 text-slate-300{{end}} cursor-pointer">custom</summary>
+      <div class="flex gap-2 mt-1 items-end">
+        <label class="text-xs text-slate-400">from <input type="datetime-local" name="from" value="{{.From}}" step="3600" class="block bg-slate-900 border border-slate-700 rounded px-2 py-1"></label>
+        <label class="text-xs text-slate-400">to <input type="datetime-local" name="to" value="{{.To}}" step="3600" class="block bg-slate-900 border border-slate-700 rounded px-2 py-1"></label>
+        <input type="hidden" name="tz" id="logs-tz" value="{{.Tz}}">
+        <span class="text-[10px] text-slate-500">max 7 days</span>
+      </div>
+    </details>
+    <script>(function(){var el=document.getElementById("logs-tz");if(el.value){return;}var o=-new Date().getTimezoneOffset(),s=o<0?"-":"+",a=Math.abs(o);el.value=s+String(Math.floor(a/60)).padStart(2,"0")+":"+String(a%60).padStart(2,"0");})();</script>
+    <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded">Apply</button>
+  </form>
+  {{if .SourceLine}}
+  <p class="text-xs mb-2 {{if .ArchiveApplies}}text-indigo-300{{else}}text-slate-500{{end}}">
+    {{if .ArchiveApplies}}&#128451;{{else}}&#128452;{{end}} {{.SourceLine}}
+  </p>
+  {{end}}
+
+  {{if .ArchiveBanner}}
+  <a href="/settings/archive" class="block border border-rose-700 bg-rose-900/30 text-rose-200 rounded px-3 py-2 mb-3 text-sm hover:bg-rose-900/50">
+    &#9888; {{.ArchiveBanner}} &middot; <span class="underline">open the log archive settings</span>
+  </a>
+  {{end}}
+
+  {{/* Firehose */}}
+  <div class="border border-slate-800 rounded bg-slate-950 p-2">
+    {{if not .Custom}}
+    {{/* The poll cursor lives in the DOM, not baked into the hx-get URL:
+         hx-include sends it, and each /logs/tail response swaps this input
+         out-of-band with the new value. Previously the cursor was frozen
+         into the attribute at first render, so every poll re-requested the
+         same window forever and prepended the same rows again. */}}
+    <input type="hidden" id="logs-cursor" name="since_seq" value="{{.LatestSeq}}">
+    {{end}}
+    <div id="logs-tail"
+         {{if not .Custom}}
+         hx-get="/logs/tail?project={{.ProjectID}}&q={{.Q}}&level={{.Level}}&category={{.Category}}&since={{.Since}}"
+         hx-trigger="every 2s"
+         hx-swap="afterbegin"
+         hx-include="#logs-cursor"
+         {{end}}>
+      {{template "_logs_rows" .}}
+    </div>
+  </div>
+
+  {{if .ArchiveApplies}}
+  <div id="logs-archive" class="mt-4"
+       hx-get="/logs/archive?project={{.ProjectID | urlquery}}&q={{.Q | urlquery}}&level={{.Level | urlquery}}&category={{.Category | urlquery}}&from={{.From | urlquery}}&to={{.To | urlquery}}&tz={{.Tz | urlquery}}"
+       hx-trigger="load" hx-swap="innerHTML">
+    <div class="text-xs text-slate-500">Searching the archive…</div>
+  </div>
+  {{end}}
+
+  {{/* Context drawer — populated via HTMX when a row is clicked */}}
+  <div id="logs-context" class="mt-4"></div>
+</section>
+
+{{/* Setup snippets — the Aha! moment */}}
+{{if .Token}}
+<section class="mt-6 mb-10">
+  <h2 class="text-lg font-semibold mb-2">Send your first log</h2>
+  {{if .OrgManager}}
+  <p class="text-sm text-slate-400 mb-3">Copy the command, paste in a terminal, watch it land above within ~2 seconds.</p>
+  <pre class="bg-slate-900 border border-slate-800 rounded p-3 text-xs overflow-x-auto"><code>curl -X POST {{.Host}}/v1/logs/app \
+  -H "Authorization: Bearer {{.Token}}" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[{"ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","level":"info","source":"laptop","raw":"hello from curl"}]}'</code></pre>
+
+  <h3 class="text-sm font-semibold mt-4 mb-1">Audit log</h3>
+  <p class="text-xs text-slate-400 mb-2">Who did what. Archived to the bucket within two hours and never deleted. Send events promptly with a current timestamp; the archive covers events by their own timestamp.</p>
+  <pre class="bg-slate-900 border border-slate-800 rounded p-3 text-xs overflow-x-auto"><code>curl -X POST {{.Host}}/v1/logs/audit \
+  -H "Authorization: Bearer {{.Token}}" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[{"level":"info","source":"auth",
+       "raw":{"actor":"alice@acme.example","action":"role.change",
+              "target":"bob@acme.example","outcome":"ok","ip":"203.0.113.4"}}]}'</code></pre>
+
+  <details class="mt-2">
+    <summary class="text-xs text-slate-400 cursor-pointer">FluentBit / Vector / Docker config</summary>
+    <pre class="bg-slate-900 border border-slate-800 rounded p-3 text-xs overflow-x-auto mt-2"><code># FluentBit — http output
+[OUTPUT]
+    Name             http
+    Match            *
+    Host             {{.Host}}
+    URI              /v1/logs/app
+    Header           Authorization Bearer {{.Token}}
+    Format           json
+    Json_date_format iso8601
+
+# Vector — http sink
+[sinks.kissops]
+type     = "http"
+inputs   = ["*"]
+uri      = "{{.Host}}/v1/logs/app"
+encoding.codec = "json"
+[sinks.kissops.headers]
+Authorization = "Bearer {{.Token}}"
+
+# Docker (logspout sidecar example)
+docker run --rm --link kissops -v /var/run/docker.sock:/var/run/docker.sock \
+  gliderlabs/logspout multiline+http://{{.Token}}@kissops:8080/v1/logs/app</code></pre>
+  </details>
+  {{else}}
+  <p class="text-sm text-slate-400">The ingest token is a secret. Ask an owner or admin for the install snippet.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}
+{{template "base" .}}
+
+{{/* _logs_rows is the full-page list, and it owns the empty state. The live
+     tail renders _logs_tail instead, which has no empty branch at all: an
+     empty poll must produce nothing, or every quiet 2s tick prepends another
+     copy of the empty state into the middle of the list. */}}
+{{define "_logs_rows"}}
+{{range .Rows}}{{template "_logs_row" .}}{{else}}
+<p class="text-slate-500 text-sm p-3">No events in the last {{.SinceLabel}}. Widen the range above or send one with the curl below.</p>
+{{end}}
+{{end}}
+
+{{define "_logs_tail"}}
+<input type="hidden" id="logs-cursor" name="since_seq" value="{{.LatestSeq}}" hx-swap-oob="true">
+{{range .Rows}}{{template "_logs_row" .}}{{end}}
+{{end}}
+
+{{define "_logs_row"}}
+<div class="font-mono text-xs border-b border-slate-900 py-1 flex gap-3 items-start hover:bg-slate-900/40 cursor-pointer">
+  <span class="text-slate-500 whitespace-nowrap">{{.Timestamp.Format "15:04:05.000"}}</span>
+
+  {{if eq .Outcome "dropped"}}
+  <span class="text-rose-300 bg-rose-950 rounded px-1 py-0.5 text-xs uppercase whitespace-nowrap"
+        title="Dropped: {{.Reason}}">DROPPED · {{.Category}}</span>
+  {{else if eq .Category "access"}}
+  <span class="text-emerald-300 bg-slate-800 rounded px-1 py-0.5 text-xs uppercase whitespace-nowrap">ACCESS</span>
+  {{else if eq .Category "audit"}}
+  <span class="text-purple-400 bg-slate-800 rounded px-1 py-0.5 text-xs uppercase whitespace-nowrap">AUDIT</span>
+  {{else}}
+  <span class="text-indigo-300 bg-slate-800 rounded px-1 py-0.5 text-xs uppercase whitespace-nowrap">APP</span>
+  {{end}}
+
+  <span class="w-16 {{if eq .Level "error"}}text-rose-400{{else if eq .Level "warning"}}text-amber-400{{else if eq .Level "critical"}}text-rose-400{{else}}text-slate-400{{end}}">{{.Level}}</span>
+  {{if .Source}}<span class="text-slate-500 w-24 truncate">{{.Source}}</span>{{end}}
+  <span class="text-slate-200 break-all flex-1">{{.Snippet}}</span>
+</div>
+{{end}}
+
+{{define "_logs_sparks"}}
+<div class="flex gap-4 flex-wrap text-xs">
+{{range .Sparks}}
+  <div class="flex items-center gap-2">
+    <span class="w-14 text-slate-400 uppercase">{{.Category}}</span>
+    <span class="w-16 text-slate-500">{{.Outcome}}</span>
+    <span style="color:{{.Stroke}}">{{.SVG}}</span>
+    <span class="font-mono tabular-nums w-14 text-right" style="color:{{.Stroke}}">{{.PerMinute}}<span class="text-slate-500">/min</span></span>
+    {{if .Dropped}}<span class="font-mono tabular-nums text-rose-400" title="dropped in the last 60s">{{.Dropped}}<span class="text-rose-300"> dropped</span></span>{{end}}
+  </div>
+{{end}}
+</div>
+{{end}}
+
+{{define "_logs_context"}}
+<div class="border-l-4 border-indigo-500 bg-slate-900 p-3 mt-2 rounded">
+  <div class="flex items-baseline justify-between mb-2">
+    <h3 class="text-sm font-semibold">Context · {{.Source}} around {{.Around.Format "15:04:05.000"}}</h3>
+    <button onclick="document.getElementById('logs-context').innerHTML=''"
+            class="text-xs text-slate-400 hover:text-white">close &times;</button>
+  </div>
+  {{range .Rows}}
+  <div class="font-mono text-xs py-0.5 flex gap-3">
+    <span class="text-slate-500 whitespace-nowrap">{{.Timestamp.Format "15:04:05.000"}}</span>
+    <span class="w-14 {{if eq .Level "error"}}text-rose-400{{else if eq .Level "warning"}}text-amber-400{{else}}text-slate-400{{end}}">{{.Level}}</span>
+    <span class="text-slate-200 break-all">{{.Snippet}}</span>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "_logs_archive"}}
+<div class="border border-slate-800 rounded bg-slate-950 p-2">
+  <div class="text-xs text-slate-400 mb-2">
+    Archive · {{.Since.Format "2006-01-02 15:04"}} → {{.Until.Format "2006-01-02 15:04"}} UTC · {{if .Category}}{{.Category}}{{else}}all{{end}} ·
+    {{.Stats.ObjectsScanned}} objects, {{humanBytes .Stats.BytesRead}} read, {{.Stats.Elapsed.Milliseconds}} ms · {{.Stats.Matches}} matches
+    {{if .Stats.ObjectsMissing}}<span class="text-amber-300">· {{.Stats.ObjectsMissing}} objects missing from the bucket</span>{{end}}
+    {{if .Stats.ObjectsFailed}}<span class="text-rose-300" title="{{range .Stats.FailedKeys}}{{.}}&#10;{{end}}">· {{.Stats.ObjectsFailed}} objects could not be read, their rows are not shown; retry in a moment</span>{{end}}
+  </div>
+  {{if .Clamped}}
+  <div class="text-xs text-slate-400 mb-2">The archive scan covers the most recent 7 days of this range. Narrow the range to reach older hours.</div>
+  {{end}}
+  {{if .Stats.Truncated}}
+  <div class="bg-amber-900/30 border border-amber-700 text-amber-200 rounded px-3 py-2 mb-2 text-sm">
+    Stopped: {{.Stats.TruncatedReason}}. Results cover {{.Stats.CoveredFrom.Format "2006-01-02 15:04"}} onward. Narrow the window.
+  </div>
+  {{end}}
+  {{range .Rows}}
+  <div class="flex gap-2 text-xs font-mono py-0.5 border-b border-slate-900">
+    <a class="text-slate-500 hover:text-slate-300 whitespace-nowrap"
+       hx-get="/logs/archive/context?project={{$.ProjectID}}&category={{.Category}}&day={{.Timestamp.Format "2006-01-02"}}&hour={{.Timestamp.Format "15"}}&ts={{.Timestamp.Format "2006-01-02T15:04:05.999999999Z07:00"}}"
+       hx-target="#logs-context">{{.Timestamp.Format "2006-01-02 15:04:05"}}</a>
+    <span class="text-[10px] px-1 rounded bg-slate-800 text-slate-400">archive</span>
+    <span class="text-slate-400">{{.Level}}</span><span class="text-slate-500">{{.Source}}</span>
+    <span class="text-slate-200 break-all">{{.Snippet}}</span>
+    <span class="ml-auto whitespace-nowrap">
+      <a class="text-indigo-300" href="/logs/archive/object?project={{$.ProjectID}}&category={{.Category}}&day={{.Timestamp.Format "2006-01-02"}}&hour={{.Timestamp.Format "15"}}">download hour</a>
+      · <a class="text-indigo-300" hx-post="/logs/archive/verify?project={{$.ProjectID}}&category={{.Category}}&day={{.Timestamp.Format "2006-01-02"}}&hour={{.Timestamp.Format "15"}}" hx-target="#logs-context">verify hour</a>
+    </span>
+  </div>
+  {{else}}<div class="text-xs text-slate-500">No archived rows match.</div>{{end}}
+</div>
+{{end}}
+
+{{define "_logs_archive_verify"}}
+<div class="border border-slate-800 rounded bg-slate-950 p-3 text-sm">
+  {{if and .Res.OK .ChainOK}}<span class="text-emerald-400">&#10003; Intact.</span>{{else}}<span class="text-rose-400">&#10007; Broken.</span>{{end}}
+  <div class="text-xs text-slate-400 mt-1 font-mono">manifest {{.Res.Expected}}<br>object&nbsp;&nbsp; {{if .Res.Missing}}missing{{else}}{{.Res.Actual}}{{end}}</div>
+  <div class="text-xs text-slate-500 mt-1">chain link to previous hour: {{if not .ChainChecked}}could not check the chain link{{else if .ChainOK}}matches{{else}}does not match{{end}} · {{.Obj.RowCount}} rows · {{humanBytes .Obj.SizeBytes}}</div>
+</div>
+{{end}}

@@ -1,0 +1,273 @@
+[
+  {
+    "name": "python exception with frames",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "error",
+      "Platform": "python",
+      "Message": "",
+      "ExcType": "ZeroDivisionError",
+      "ExcValue": "division by zero",
+      "StackTrace": [
+        {
+          "Function": "checkout",
+          "Module": "shop.views",
+          "Filename": "",
+          "AbsPath": "/srv/app/shop/views.py",
+          "Lineno": 42,
+          "Colno": 0,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": true,
+          "Vars": null
+        },
+        {
+          "Function": "inner",
+          "Module": "django.core.handlers.base",
+          "Filename": "django/core/handlers/base.py",
+          "AbsPath": "/usr/lib/python3/site-packages/django/core/handlers/base.py",
+          "Lineno": 197,
+          "Colno": 0,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": false,
+          "Vars": null
+        }
+      ],
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "a70bdbc8e2dd7f77aa4b8ff05c143850d2669670326185b971a0aa0c28d9084c"
+  },
+  {
+    "name": "js minified frame",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "error",
+      "Platform": "javascript",
+      "Message": "",
+      "ExcType": "TypeError",
+      "ExcValue": "Cannot read properties of undefined (reading 'map')",
+      "StackTrace": [
+        {
+          "Function": "t.render",
+          "Module": "",
+          "Filename": "app.9f8c2d.js",
+          "AbsPath": "https://shop.example/static/app.9f8c2d.js",
+          "Lineno": 1,
+          "Colno": 48213,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": true,
+          "Vars": null
+        }
+      ],
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "2b178c18e144e95c6769669fd21d6f1128cd89f9c0887324e9e3000ffe4f5e84"
+  },
+  {
+    "name": "browser url frame, hash collapsed",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "error",
+      "Platform": "javascript",
+      "Message": "",
+      "ExcType": "TypeError",
+      "ExcValue": "Cannot read properties of undefined (reading 'map')",
+      "StackTrace": [
+        {
+          "Function": "n.render",
+          "Module": "",
+          "Filename": "https://shop.example/assets/index-BXk3s_lQ.js",
+          "AbsPath": "",
+          "Lineno": 1,
+          "Colno": 51002,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": true,
+          "Vars": null
+        }
+      ],
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "d42ec625227ad8dde42b70525520e066868002363998b3725d7af25977e007d7"
+  },
+  {
+    "name": "go panic",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "fatal",
+      "Platform": "go",
+      "Message": "",
+      "ExcType": "runtime error",
+      "ExcValue": "invalid memory address or nil pointer dereference",
+      "StackTrace": [
+        {
+          "Function": "main.handle",
+          "Module": "main",
+          "Filename": "main.go",
+          "AbsPath": "/build/main.go",
+          "Lineno": 88,
+          "Colno": 0,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": true,
+          "Vars": null
+        }
+      ],
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "ff3cd802029876efb520f0edd764037575531bbbc30858e387f3f60b19ad0328"
+  },
+  {
+    "name": "message only",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "warning",
+      "Platform": "python",
+      "Message": "payment provider timeout after 30s",
+      "ExcType": "",
+      "ExcValue": "",
+      "StackTrace": null,
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "f69f51f95c5d69f36f5252955d7712172e7f199250c25c9cb5feae1f01c80f8b"
+  },
+  {
+    "name": "tokens uuids and numbers",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "error",
+      "Platform": "python",
+      "Message": "order 8f3a2c1e-9b7d-4e2a-a1b2-0c3d4e5f6a7b not found for user 48213 (token=abcdef0123456789)",
+      "ExcType": "ValueError",
+      "ExcValue": "order 8f3a2c1e-9b7d-4e2a-a1b2-0c3d4e5f6a7b not found for user 48213 (token=abcdef0123456789)",
+      "StackTrace": null,
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "774e3d3801c9af5edaa5ff7584acf6405d344ff41fdedaaed3668afd18923908"
+  },
+  {
+    "name": "same error two absolute paths (must equal previous entry hash of its twin)",
+    "event": {
+      "ID": "",
+      "OrgID": "",
+      "ProjectID": "",
+      "GroupKey": "",
+      "Timestamp": "0001-01-01T00:00:00Z",
+      "Level": "error",
+      "Platform": "python",
+      "Message": "",
+      "ExcType": "ZeroDivisionError",
+      "ExcValue": "division by zero",
+      "StackTrace": [
+        {
+          "Function": "checkout",
+          "Module": "shop.views",
+          "Filename": "",
+          "AbsPath": "/home/deploy/releases/2026-09-10/app/shop/views.py",
+          "Lineno": 42,
+          "Colno": 0,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": true,
+          "Vars": null
+        },
+        {
+          "Function": "inner",
+          "Module": "django.core.handlers.base",
+          "Filename": "django/core/handlers/base.py",
+          "AbsPath": "/home/deploy/venv/lib/python3.12/site-packages/django/core/handlers/base.py",
+          "Lineno": 197,
+          "Colno": 0,
+          "ContextLine": "",
+          "PreContext": null,
+          "PostContext": null,
+          "InApp": false,
+          "Vars": null
+        }
+      ],
+      "Tags": null,
+      "Extra": null,
+      "Request": null,
+      "User": null,
+      "Breadcrumbs": null,
+      "Release": "",
+      "Environment": "",
+      "ServerName": ""
+    },
+    "want_hash": "a70bdbc8e2dd7f77aa4b8ff05c143850d2669670326185b971a0aa0c28d9084c"
+  }
+]

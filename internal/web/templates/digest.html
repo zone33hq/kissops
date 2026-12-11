@@ -1,0 +1,140 @@
+{{define "title"}}Weekly digest · {{.Digest.Project.Name}} · KissOPS{{end}}
+{{define "content"}}
+{{with .Digest}}
+<article>
+  <header class="mb-6">
+    <p class="text-xs uppercase tracking-widest text-slate-500 mb-1">Weekly digest · {{.Project.Slug}}</p>
+    <h1 class="text-2xl font-semibold">{{.Project.Name}}</h1>
+    <p class="text-xs text-slate-500 mt-1 font-mono">
+      {{.Window.Start.Format "2006-01-02"}} → {{.Window.End.Format "2006-01-02"}} ·
+      generated {{.GeneratedAt.Format "2006-01-02 15:04 MST"}}
+    </p>
+    <p class="text-xs text-slate-500 mt-2">
+      <a class="text-indigo-400 hover:text-indigo-300" href="/projects/{{.Project.ID}}/warroom">← back to warroom</a>
+    </p>
+  </header>
+
+  {{if not .HasAnySignal}}
+  <section class="border border-emerald-900/50 bg-emerald-950/20 rounded p-6 text-center">
+    <p class="text-2xl">{{icon "check"}}</p>
+    <p class="text-lg text-emerald-200 mt-2">No regressions this week.</p>
+    <p class="text-sm text-slate-400 mt-1">{{.HostsSummary}}</p>
+  </section>
+  {{end}}
+
+  {{if .EndpointsSlower}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "clock"}} Endpoints that got slower</h2>
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500 border-b border-slate-800">
+        <tr><th class="py-1 pr-3">Route</th><th class="py-1 pr-3">Method</th><th class="py-1 pr-3 text-right">Hits</th><th class="py-1 pr-3 text-right">Last week</th><th class="py-1 pr-3 text-right">This week</th><th class="py-1 pr-3 text-right">Δ</th></tr>
+      </thead>
+      <tbody>
+        {{range .EndpointsSlower}}
+        <tr class="border-b border-slate-900">
+          <td class="py-2 pr-3 font-mono"><a class="text-indigo-400 hover:text-indigo-300" href="/endpoints?project={{$.Digest.Project.ID}}">{{.Name}}</a></td>
+          <td class="py-2 pr-3 text-slate-400">{{.Method}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums">{{.Hits}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums text-slate-400">{{printf "%.0fms" .PrevAvgMs}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums">{{printf "%.0fms" .AvgMs}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums text-rose-400">+{{printf "%.0f" .DeltaPct}}%</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
+  {{if .EndpointsErrorUp}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "alert-triangle"}} Endpoints with elevated error rate</h2>
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500 border-b border-slate-800">
+        <tr><th class="py-1 pr-3">Route</th><th class="py-1 pr-3">Method</th><th class="py-1 pr-3 text-right">Hits</th><th class="py-1 pr-3 text-right">Error rate</th></tr>
+      </thead>
+      <tbody>
+        {{range .EndpointsErrorUp}}
+        <tr class="border-b border-slate-900">
+          <td class="py-2 pr-3 font-mono"><a class="text-indigo-400 hover:text-indigo-300" href="/endpoints?project={{$.Digest.Project.ID}}">{{.Name}}</a></td>
+          <td class="py-2 pr-3 text-slate-400">{{.Method}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums">{{.Hits}}</td>
+          <td class="py-2 pr-3 text-right tabular-nums text-rose-400">{{printf "%.1f%%" (mulf .ErrorRate 100.0)}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
+  {{if .NewGroups}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "zap"}} New error groups</h2>
+    <ul class="space-y-1.5 text-sm">
+      {{range .NewGroups}}
+      <li class="flex items-baseline gap-3">
+        <span class="text-amber-300 font-mono text-[10px] uppercase tracking-wider">NEW</span>
+        <a class="text-indigo-400 hover:text-indigo-300 flex-1" href="/groups/{{.GroupKey}}">{{.Title}}</a>
+        <span class="text-slate-500 font-mono text-xs tabular-nums">{{.EventCount}} events</span>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  {{if .ResurfacedGroups}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "repeat"}} Resurfaced error groups</h2>
+    <p class="text-xs text-slate-500 mb-2">These groups went quiet for ≥48h, then fired again. Almost always means a deployment regression.</p>
+    <ul class="space-y-1.5 text-sm">
+      {{range .ResurfacedGroups}}
+      <li class="flex items-baseline gap-3">
+        <span class="text-rose-300 font-mono text-[10px] uppercase tracking-wider">RESURFACED</span>
+        <a class="text-indigo-400 hover:text-indigo-300 flex-1" href="/groups/{{.GroupKey}}">{{.Title}}</a>
+        <span class="text-slate-500 font-mono text-xs tabular-nums">{{.EventCount}} events</span>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  {{if .CronsDegraded}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "clock"}} Crons missing pings</h2>
+    <ul class="space-y-1 text-sm font-mono">
+      {{range .CronsDegraded}}
+      <li class="flex items-baseline gap-3">
+        <span class="text-rose-400">●</span>
+        <span class="flex-1">{{.Name}} <span class="text-slate-500">· expected every {{humanDur .ExpectedEvery}}</span></span>
+        <span class="text-slate-500 text-xs">{{if .LastPingAt}}last ping {{.LastPingAt.Format "Jan 2 15:04"}}{{else}}never pinged{{end}}</span>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "server"}} Hosts</h2>
+    <p class="text-sm text-slate-300">{{.HostsSummary}}</p>
+  </section>
+
+  {{if .Releases}}
+  <section class="mb-6">
+    <h2 class="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">{{icon "rocket"}} Releases shipped</h2>
+    <ul class="text-sm font-mono space-y-1">
+      {{range .Releases}}
+      <li class="flex items-baseline gap-3">
+        <span class="text-slate-500 text-xs tabular-nums">{{.FirstSeenAt.Format "Mon Jan 2 15:04"}}</span>
+        <span class="text-slate-200">{{.Release}}</span>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  <footer class="mt-10 pt-4 border-t border-slate-800 text-xs text-slate-500 text-center">
+    Tuned for agency workflows · Forward this URL as a weekly status update to your client.
+  </footer>
+</article>
+{{end}}
+{{end}}
+{{template "base" .}}

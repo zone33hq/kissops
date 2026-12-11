@@ -1,0 +1,16 @@
+# gitleaks configuration for `make audit-secrets`: the default rules, plus the
+# test fixtures that look like secrets on purpose. Each entry says why.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures"
+# Fake status-page tokens and routing keys built from a counting pattern.
+regexes = [
+  '''0123456789abcdef''',
+  '''abcdef0123456789abcdef0123456789abcdef01''',
+]
+# The Shield scrubber is tested on fake PEM blocks whose bodies say "testonly".
+paths = [
+  '''internal/privacy/text_test\.go''',
+]

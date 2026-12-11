@@ -1,0 +1,19 @@
+# Caddy fetches and renews a Let's Encrypt certificate for $DOMAIN on first
+# request. Point the DNS A record at this host before starting, or the ACME
+# challenge fails and you get a self-signed cert instead.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# HSTS. Only meaningful once the certificate is real: it tells browsers to
+	# refuse plain HTTP for this host for a year, which is exactly what you
+	# want in production and exactly what you do not want while testing with a
+	# self-signed cert. Comment it out until TLS works.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	reverse_proxy kissops:8080
+}

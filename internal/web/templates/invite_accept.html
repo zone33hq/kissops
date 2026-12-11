@@ -1,0 +1,30 @@
+{{define "title"}}Accept invitation · KissOPS{{end}}
+{{define "content"}}
+<section class="max-w-md mx-auto mt-12">
+  <h1 class="text-2xl font-semibold mb-4">Join {{.OrgID}}</h1>
+
+  {{if .Error}}
+    <div class="bg-rose-900/30 border border-rose-700 text-rose-200 rounded px-3 py-2 mb-4 text-sm">
+      {{.Error}}
+    </div>
+  {{else}}
+    <p class="text-slate-300 mb-4">
+      You've been invited to <strong>{{.OrgID}}</strong> as <strong>{{.Role}}</strong> with the email <strong>{{.Email}}</strong>.
+    </p>
+
+    <form method="POST" action="/invite/accept" class="bg-slate-900 border border-slate-800 rounded p-4">
+      <input type="hidden" name="token" value="{{.Token}}">
+      {{if not .ExistingUser}}
+        <label class="block text-xs text-slate-400 mb-3">Display name (optional)
+          <input name="display_name" placeholder="{{.EmailLocalPart}}"
+                 class="bg-slate-950 border border-slate-700 rounded px-2 py-1 w-full mt-1">
+        </label>
+      {{end}}
+      <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded">
+        {{if .ExistingUser}}Continue{{else}}Accept invitation{{end}}
+      </button>
+    </form>
+  {{end}}
+</section>
+{{end}}
+{{template "base" .}}

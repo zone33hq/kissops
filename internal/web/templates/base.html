@@ -1,0 +1,192 @@
+{{define "base"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{block "title" .}}KissOPS{{end}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/tailwind.css">
+<script src="/static/htmx.min.js" defer></script>
+{{if .User}}<script src="/static/popup.js" defer></script>{{end}}
+<style>
+  /* Close <details> dropdowns when clicking outside. Keep KISS — no JS framework. */
+  details.dropdown[open] summary::after { content: " ▴"; }
+  details.dropdown summary::after { content: " ▾"; color: rgb(148 163 184); }
+  details.dropdown summary { list-style: none; cursor: pointer; }
+  details.dropdown summary::-webkit-details-marker { display: none; }
+  /* Debug bar badge — pinned bottom-right. Hand-written because
+     static/tailwind.css is a curated subset with no `fixed`, `bottom-*`, or
+     `z-50` utilities; adding three utilities to the stylesheet for one
+     dev-only element is not worth it. */
+  .debugbar-badge { position: fixed; bottom: 12px; right: 12px; z-index: 30; }
+  /* Tables are the one thing allowed to be wider than a phone; scroll them
+     in place instead of the whole page. */
+  @media (max-width: 767px) { main table { display: block; overflow-x: auto; } }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+<header class="border-b border-slate-800 px-4 md:px-6 py-2.5 flex flex-wrap items-center gap-3 md:gap-5 text-sm">
+  <a href="/" class="font-semibold tracking-tight text-slate-100">KissOPS</a>
+
+  {{if .User}}
+
+    {{/* ---------- PROJECT SWITCHER ---------- */}}
+    {{if .Projects}}
+    <details class="dropdown relative">
+      <summary class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded font-mono text-xs text-slate-200">
+        {{$cur := .CurrentProjectID}}
+        {{- $found := false -}}
+        {{- range .Projects -}}{{- if eq (printf "%s" .ID) $cur -}}{{.Slug}}{{- $found = true -}}{{- end -}}{{- end -}}
+        {{- if not $found -}}all projects{{- end -}}
+      </summary>
+      <div class="absolute left-0 top-full mt-1 w-72 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 py-1">
+        <a href="/" class="block px-3 py-1.5 hover:bg-slate-800 text-xs text-slate-300">
+          <span class="font-mono">all projects</span>
+          <span class="text-slate-500">· status grid</span>
+        </a>
+        <div class="border-t border-slate-800 my-1"></div>
+        {{$kind := .CurrentPageKind}}
+        {{range .Projects}}
+        <a href="{{if or (eq $kind "") (eq $kind "warroom")}}/projects/{{.ID}}/warroom{{else}}/{{$kind}}?project={{.ID}}{{end}}"
+           class="flex items-center justify-between px-3 py-1.5 hover:bg-slate-800 {{if eq (printf "%s" .ID) $cur}}bg-slate-800/60{{end}}">
+          <span class="font-mono text-xs text-slate-200">{{.Slug}}</span>
+          <span class="text-[10px] uppercase tracking-widest text-slate-500">{{.Name}}</span>
+        </a>
+        {{end}}
+        <div class="border-t border-slate-800 my-1"></div>
+        <a href="/projects/new" class="block px-3 py-1.5 text-xs text-indigo-300 hover:bg-slate-800">+ New project</a>
+        <a href="/projects" class="block px-3 py-1.5 text-xs text-slate-400 hover:bg-slate-800">Manage projects →</a>
+      </div>
+    </details>
+    {{end}}
+
+    {{/* ---------- PROJECT-CONTEXT TABS ---------- */}}
+    <nav class="hidden md:flex text-slate-400 items-center gap-4">
+      {{if .CurrentProjectID}}
+      <a href="/projects/{{.CurrentProjectID}}/warroom" class="hover:text-slate-100">Warroom</a>
+      {{end}}
+      <a href="/errors{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Errors</a>
+      <a href="/logs{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Logs</a>
+      <a href="/monitors{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Monitors</a>
+      <a href="/backups{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Backups</a>
+      <a href="/endpoints{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Endpoints</a>
+      <a href="/hosts{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Hosts</a>
+      <a href="/alerts{{if .CurrentProjectID}}?project={{.CurrentProjectID}}{{end}}" class="hover:text-slate-100">Alerts</a>
+    </nav>
+
+    <div class="flex-1"></div>
+
+    {{/* ---------- MOBILE MENU (below md the tab row is hidden) ---------- */}}
+    <details class="dropdown mobile-menu relative md:hidden">
+      <summary class="text-slate-400 hover:text-slate-100">Menu</summary>
+      <div class="absolute left-0 top-full mt-1 w-56 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 py-1 text-sm">
+        {{if .CurrentProjectID}}<a href="/projects/{{.CurrentProjectID}}/warroom" class="block px-3 py-1.5 hover:bg-slate-800">Warroom</a>{{end}}
+        {{range $tab := mkslice "errors" "logs" "monitors" "backups" "endpoints" "hosts" "alerts"}}
+        <a href="/{{$tab}}{{if $.CurrentProjectID}}?project={{$.CurrentProjectID}}{{end}}" class="block px-3 py-1.5 hover:bg-slate-800 capitalize">{{$tab}}</a>
+        {{end}}
+      </div>
+    </details>
+
+    {{/* ---------- SETTINGS DROPDOWN ---------- */}}
+    <details class="dropdown relative">
+      <summary class="text-slate-400 hover:text-slate-100">Settings{{if .InstanceErrors}}<span class="inline-block ml-1 w-2 h-2 rounded-full bg-red-500 align-middle" aria-label="new instance errors"></span>{{end}}</summary>
+      <div class="absolute right-0 top-full mt-1 w-52 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 py-1">
+        {{/* A project-scoped member is a contractor on one site: they keep the
+             on-call view (Take the Pager lives there) but not the org's
+             configuration. The routes 404 for them too — this only stops the
+             nav offering a dead end. */}}
+        {{if not .Scoped}}
+          <a href="/channels"  class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Notification channels</a>
+          <a href="/policies"  class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Escalation policies</a>
+        {{end}}
+        <a href="/rotations" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">On-call rotations</a>
+        {{if not .Scoped}}
+          <a href="/members"   class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Members &amp; roles</a>
+        {{end}}
+        <a href="/projects"  class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Projects</a>
+        {{/* Personal, so every member, scoped or not (D8). */}}
+        <a href="/settings/agents" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Agents</a>
+        {{if .OrgManager}}
+          <div class="border-t border-slate-800 my-1"></div>
+          <a href="/usage"     class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Storage &amp; speed</a>
+          <a href="/settings/retention" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Data retention</a>
+          <a href="/settings/apikeys" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">API keys</a>
+          <a href="/settings/archive" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Log archive</a>
+          {{/* Owner-only, and on SaaS only for KISSOPS_INSTANCE_ADMINS:
+               .InstanceOperator is computed by the same predicate the route
+               gate uses (IsInstanceOperator), so the link never answers 404. */}}
+          {{if .InstanceOperator}}
+            <a href="/settings/instance" class="block px-3 py-1.5 hover:bg-slate-800 text-sm">Instance health{{if .InstanceErrors}} <span class="ml-1 px-1.5 rounded bg-red-600 text-white text-xs" data-instance-errors>{{if gt .InstanceErrors 99}}99+{{else}}{{.InstanceErrors}}{{end}}</span>{{end}}</a>
+          {{end}}
+        {{end}}
+      </div>
+    </details>
+
+    {{/* ---------- ORG SWITCHER (SaaS only, O2/O3/O8) ---------- */}}
+    {{if .SaaS}}
+    <details class="dropdown relative">
+      <summary class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-xs text-slate-200">
+        {{.OrgName}}
+      </summary>
+      <div class="absolute right-0 top-full mt-1 w-64 bg-slate-900 border border-slate-800 rounded shadow-lg z-20 py-1">
+        {{$active := .OrgID}}
+        {{range .Orgs}}
+        <form method="POST" action="/orgs/switch">
+          <input type="hidden" name="org_id" value="{{.OrgID}}">
+          <button type="submit" class="w-full text-left flex items-center justify-between px-3 py-1.5 hover:bg-slate-800 text-sm {{if eq .OrgID $active}}bg-slate-800/60{{end}}">
+            <span class="text-slate-200">{{if eq .OrgID $active}}&#10003; {{end}}{{.Name}}</span>
+            <span class="text-[10px] uppercase tracking-widest text-slate-500">{{.Role}}</span>
+          </button>
+        </form>
+        {{end}}
+        <div class="border-t border-slate-800 my-1"></div>
+        <a href="/orgs/new" class="block px-3 py-1.5 text-xs text-indigo-300 hover:bg-slate-800">+ New organization</a>
+      </div>
+    </details>
+    {{end}}
+
+    {{/* ---------- IDENTITY / LOGOUT ---------- */}}
+    <div class="flex items-center gap-2.5 text-xs">
+      {{if .OrgID}}<span class="px-1.5 py-0.5 bg-slate-800 rounded font-mono text-[10px] text-slate-300">{{.OrgID}}</span>{{end}}
+      <span class="text-slate-400 hidden md:inline">{{if .UserEmail}}{{.UserEmail}}{{else}}{{.User}}{{end}}</span>
+      <form method="POST" action="/logout" class="inline">
+        <button type="submit" class="text-slate-400 hover:text-slate-100">Logout</button>
+      </form>
+    </div>
+
+  {{end}}
+</header>
+<main class="max-w-7xl mx-auto px-6 py-6">{{block "content" .}}{{end}}</main>
+{{if .DebugBar}}
+{{/* The filter is load-bearing, not defensive. Swapping the badge's own
+     response into #debugbar fires htmx:afterSwap, which bubbles to body,
+     which this element listens for — so without excluding self-swaps the
+     badge re-triggers on its own reply and loops forever (observed: ~1000
+     requests in a few seconds). Exclude swaps whose target is the badge. */}}
+{{/* hx-vals sends the path so the badge gets THIS page's capture. Without it
+     the badge showed whatever request finished last, which on any HTMX page is
+     a sub-request (/logs fires /logs/sparks and /logs/tail), not the page. */}}
+<div id="debugbar" hx-get="/debug/last"
+     hx-vals='js:{"path": window.location.pathname}'
+     hx-trigger="load, htmx:afterSwap[event.detail.target.id != 'debugbar'] from:body"></div>
+{{end}}
+</body>
+</html>
+{{end}}
+
+{{/* project_picker — the all-projects landing for pages that only make sense
+     per project (Logs, Backups). Data: .Projects, .Href (link prefix). */}}
+{{define "project_picker"}}
+<div class="border border-slate-800 rounded p-6 bg-slate-900/40 max-w-2xl">
+  <p class="text-slate-200 text-base mb-3">Choose a project</p>
+  <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    {{$href := .Href}}
+    {{range .Projects}}
+    <li><a href="{{$href}}{{.ID}}" class="block px-3 py-2 rounded border border-slate-800 hover:border-indigo-500 hover:bg-slate-900">
+      <span class="text-sm text-slate-100">{{.Name}}</span>
+      <span class="block font-mono text-[11px] text-slate-500">{{.Slug}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+</div>
+{{end}}

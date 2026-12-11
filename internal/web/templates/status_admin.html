@@ -1,0 +1,145 @@
+{{define "title"}}Status page · {{.View.Project.Name}}{{end}}
+{{define "content"}}
+{{$v := .View}}
+<section>
+  <div class="flex items-start justify-between gap-4 mb-4">
+    <div>
+      <h1 class="text-2xl font-semibold">Status page</h1>
+      <div class="text-sm text-slate-400 mt-1">
+        For project <span class="font-mono">{{$v.Project.Slug}}</span>.
+        Public URL:
+        <a href="{{$v.PublicURL}}" target="_blank" rel="noopener" class="text-indigo-300 hover:text-indigo-200 font-mono break-all">{{$v.PublicURL}}</a>
+        <button type="button"
+                class="ml-2 text-[10px] uppercase tracking-widest text-slate-400 hover:text-slate-200 border border-slate-700 rounded px-2 py-0.5"
+                onclick="navigator.clipboard.writeText('{{$v.PublicURL}}');this.textContent='Copied'">Copy</button>
+        <form method="POST" action="/projects/{{$v.Project.ID}}/status/regenerate-link" class="inline"
+              onsubmit="return confirm('Regenerate the link?\n\nEvery URL already shared — in customer Slack channels, runbooks, email — stops working immediately. This cannot be undone.')">
+          <button type="submit"
+                  class="ml-1 text-[10px] uppercase tracking-widest text-amber-400/80 hover:text-amber-300 border border-amber-900/60 rounded px-2 py-0.5">Regenerate</button>
+        </form>
+        <p class="text-[11px] text-slate-500 mt-1">Anyone with this link can view the page. It is not indexed and not guessable — treat it as a shared secret.</p>
+      </div>
+    </div>
+    <div class="text-right">
+      <span class="text-xs px-2 py-1 rounded
+        {{if $v.Page.PublicEnabled}}bg-emerald-900 text-emerald-300{{else}}bg-slate-800 text-slate-400{{end}}">
+        {{if $v.Page.PublicEnabled}}Public{{else}}Draft (not served){{end}}
+      </span>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <form method="POST" action="/projects/{{$v.Project.ID}}/status" class="bg-slate-900 border border-slate-800 rounded p-4 mb-6 grid grid-cols-2 gap-3">
+    <label class="flex flex-col text-xs text-slate-400">Name
+      <input name="name" value="{{$v.Page.Name}}" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Slug (public URL)
+      <input name="slug" value="{{$v.Page.Slug}}" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100 font-mono">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400 col-span-2">Description
+      <input name="description" value="{{$v.Page.Description}}" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Brand logo URL
+      <input name="brand_logo_url" value="{{$v.Page.BrandLogoURL}}" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Brand color (CSS)
+      <input name="brand_color" value="{{$v.Page.BrandColor}}" placeholder="#0f172a" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100 font-mono">
+    </label>
+    <label class="flex items-center gap-2 col-span-2 text-sm text-slate-300">
+      <input type="checkbox" name="public_enabled" {{if $v.Page.PublicEnabled}}checked{{end}}>
+      Serve this page publicly
+    </label>
+    <div class="col-span-2">
+      <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Save settings</button>
+    </div>
+  </form>
+
+  <!-- Components -->
+  <h2 class="text-lg font-semibold mb-2">Components</h2>
+  <p class="text-xs text-slate-500 mb-3">
+    Components display the live state of a linked monitor (uptime or cron). You can pin a component to a manual status during incidents — manual override always wins, the live signal is shown alongside so you don't lose visibility.
+  </p>
+
+  <form method="POST" action="/projects/{{$v.Project.ID}}/status/components" class="bg-slate-900 border border-slate-800 rounded p-3 mb-4 flex flex-wrap items-end gap-2">
+    <label class="flex flex-col text-xs text-slate-400">Name
+      <input name="name" required placeholder="Web app" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Description
+      <input name="description" placeholder="optional" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100 w-64">
+    </label>
+    <label class="flex flex-col text-xs text-slate-400">Linked monitor
+      <select name="monitor_id" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-slate-100">
+        <option value="">(none — manual only)</option>
+        {{range $v.Monitors}}<option value="{{.ID}}">{{.Name}} [{{.Kind}}]</option>{{end}}
+      </select>
+    </label>
+    <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">Add component</button>
+  </form>
+
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="text-slate-400 text-left border-b border-slate-800">
+        <th class="py-2 pr-3">Component</th>
+        <th class="py-2 pr-3">Resolved status</th>
+        <th class="py-2 pr-3">Live signal</th>
+        <th class="py-2 pr-3">Linked</th>
+        <th class="py-2 pr-3">Set status</th>
+        <th class="py-2 pr-3"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range $v.Components}}
+      <tr class="border-b border-slate-900 align-top">
+        <td class="py-2 pr-3">
+          <div class="font-medium">{{.Name}}</div>
+          {{if .Description}}<div class="text-xs text-slate-500">{{.Description}}</div>{{end}}
+        </td>
+        <td class="py-2 pr-3">
+          <span class="inline-block w-2 h-2 rounded-full {{.ResolvedClass}}"></span>
+          <span class="text-slate-200">{{.ResolvedLabel}}</span>
+          {{if .OverrideActive}}<span class="ml-1 text-amber-400 text-xs">(manual override)</span>{{end}}
+        </td>
+        <td class="py-2 pr-3">
+          {{if eq .Live.Status "unknown"}}
+            <span class="text-slate-500 text-xs">no monitor</span>
+          {{else}}
+            <span class="inline-block w-2 h-2 rounded-full {{.LiveClass}}"></span>
+            <span class="text-slate-400">{{.LiveLabel}}</span>
+            {{if not .Live.HasData}}<span class="text-slate-600 text-xs">(no data yet)</span>{{end}}
+          {{end}}
+        </td>
+        <td class="py-2 pr-3 text-slate-400">
+          {{if .Monitor}}
+            <span class="text-slate-300">{{.Monitor.Name}}</span>
+            <span class="text-xs text-slate-500">[{{.Monitor.Kind}}]</span>
+          {{else}}
+            <span class="text-slate-500 text-xs">(manual)</span>
+          {{end}}
+        </td>
+        <td class="py-2 pr-3">
+          <form method="POST" action="/projects/{{$v.Project.ID}}/status/components/{{.ID}}/status" class="flex items-center gap-1">
+            <select name="status" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-xs">
+              <option value="auto">auto</option>
+              <option value="operational">operational</option>
+              <option value="degraded">degraded</option>
+              <option value="partial_outage">partial outage</option>
+              <option value="major_outage">major outage</option>
+              <option value="under_maintenance">under maintenance</option>
+            </select>
+            <button class="text-xs px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded">apply</button>
+          </form>
+        </td>
+        <td class="py-2 pr-3">
+          <form method="POST" action="/projects/{{$v.Project.ID}}/status/components/{{.ID}}/delete" onsubmit="return confirm('Delete component?')">
+            <button class="text-rose-400 hover:text-rose-300 text-xs">delete</button>
+          </form>
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="6" class="py-4 text-slate-500">No components yet.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{template "base" .}}
