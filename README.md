@@ -42,9 +42,9 @@ docker run -d --name kissops -p 8080:8080 -v kissops-data:/data \
 Open http://localhost:8080 and sign in with the address and password above.
 
 Images are published to `ghcr.io/zone33hq/kissops` by the release workflow
-on each version tag, starting with the first tagged release; until that
-exists, use the source path below or `docker build -t kissops .` in a
-checkout. Images are `linux/amd64` only.
+on each version tag (`latest`, `0.1`, `0.1.0`, …). They are `linux/amd64`
+only; on another platform, use the source path below or
+`docker build -t kissops .` in a checkout.
 
 ### From source
 
@@ -170,7 +170,7 @@ Let's Encrypt certificate:
 ```sh
 git clone https://github.com/zone33hq/kissops && cd kissops
 cp .env.example .env
-$EDITOR .env          # DOMAIN, BASE_URL, the two admin values, COOKIE_SECRET
+$EDITOR .env          # DOMAIN, BASE_URL, the two admin values, COOKIE_SECRET, ACME_EMAIL
 mkdir -p backups && sudo chown 65532:65532 backups
 docker compose up -d
 ```

@@ -1,6 +1,6 @@
 # KissOPS, self-hosted. Two containers: the app, and Caddy for automatic TLS.
 #
-#   cp .env.example .env    # then edit it — DOMAIN, the two admin values, COOKIE_SECRET
+#   cp .env.example .env    # then edit it — DOMAIN, the two admin values, COOKIE_SECRET, ACME_EMAIL
 #   docker compose up -d
 #
 # There is no database service because there is no database server: KissOPS
@@ -50,7 +50,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
