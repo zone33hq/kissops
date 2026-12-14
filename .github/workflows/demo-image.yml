@@ -21,11 +21,16 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
+    # Publishing waits for a maintainer's approval (environment "release":
+    # required reviewer, v* tags and main only).
+    environment: release
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       # Optional registry mirror for the python base image, as in
       # release.yml; unset or refused, it comes from Docker Hub.
       - name: Image mirror

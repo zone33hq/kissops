@@ -4,6 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/zone33hq/kissops)](https://github.com/zone33hq/kissops/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/zone33hq/kissops.svg)](https://pkg.go.dev/github.com/zone33hq/kissops)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/zone33hq/kissops/badge)](https://scorecard.dev/viewer/?uri=github.com/zone33hq/kissops)
 
 Errors, logs, uptime, cron heartbeats, host vitals, backups and on-call for
 small teams. One Go binary, one SQLite file.
