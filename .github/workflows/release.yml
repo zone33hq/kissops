@@ -33,6 +33,9 @@ jobs:
   image:
     needs: test
     runs-on: ubuntu-latest
+    # Publishing waits for a maintainer's approval (environment "release":
+    # required reviewer, v* tags and main only).
+    environment: release
     permissions:
       contents: read
       packages: write
