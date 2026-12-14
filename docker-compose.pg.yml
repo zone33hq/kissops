@@ -10,7 +10,7 @@
 # getting backups off the box. The `backup` service below takes a daily
 # pg_dump into ./backups (newest 7 kept) and reports it to KISSOPS_SELF_DSN;
 # copy that directory elsewhere, or add WAL archiving if a day of loss is too
-# much. Restore: see README "Backups".
+# much. Restore: see docs/operations.md#backups.
 services:
   kissops:
     build: .

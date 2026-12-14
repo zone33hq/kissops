@@ -8,8 +8,10 @@ at the end before opening an issue: some things are missing on purpose.
 
 ## Errors
 
-Sentry-SDK compatible. Point `sentry-sdk`, `@sentry/node`, `sentry-go` or any
-other official SDK at the DSN the project page prints, and events arrive.
+Sentry-SDK compatible. Point `sentry-sdk`, `@sentry/node` or `sentry-go` at the
+DSN the project page prints, and events arrive (these three are tested against
+captured SDK traffic; other SDKs that use the store or envelope endpoints
+should work).
 
 Browser errors too: a project's **public DSN** (`pub_…`) is safe in a
 bundle. Point `@sentry/browser` at it; it can only send error events, and,
@@ -28,7 +30,7 @@ are filled from the request's User-Agent when the SDK does not send them
   context lines and local variables, breadcrumbs, user, request (URL, method,
   headers, cookies, body), tags, extra, release, environment, server name,
   level, platform.
-- Grouping by SHA-256 of one canonical normaliser: UUIDs, hex ids, long
+- Grouping by SHA-256 of one canonical normalizer: UUIDs, hex ids, long
   integers and quoted literals stripped, paths collapsed, line numbers
   excluded. Not configurable. That is the point.
 - Group states: open, resolved, muted, plus snooze for 1h, 24h, 7d or until a

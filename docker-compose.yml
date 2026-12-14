@@ -1,12 +1,12 @@
 # KissOPS, self-hosted. Two containers: the app, and Caddy for automatic TLS.
 #
-#   cp .env.example .env    # then edit it — DOMAIN and the two admin values
+#   cp .env.example .env    # then edit it — DOMAIN, the two admin values, COOKIE_SECRET
 #   docker compose up -d
 #
 # There is no database service because there is no database server: KissOPS
 # stores everything in one SQLite file inside the kissops-data volume. The app
 # snapshots it every day into ./backups (KISSOPS_BACKUP_DIR, newest 7 kept);
-# copy that directory off the box. Restore: see README "Backups".
+# copy that directory off the box. Restore: see docs/operations.md#backups.
 #
 # Then add `backups: - source: kissops-db` to a project's kissops.yaml and put
 # that project's DSN in KISSOPS_SELF_DSN: a late or shrunken backup pages you.

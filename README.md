@@ -3,15 +3,14 @@
 Errors, logs, uptime, cron heartbeats, host vitals, backups and on-call for
 small teams. One Go binary, one SQLite file.
 
-<!-- screenshot: docs/img/overview.png -->
-
-- **One binary, one file.** No Redis, no Kafka, no queue, no sidecar. SQLite
+- **One binary, one file.** No Redis, no Kafka, no queue, no sidecar in the default SQLite setup. SQLite
   by default; Postgres when you want database-enforced tenant isolation or
   more volume than one file holds.
 - **Sentry-SDK compatible.** Point the `sentry-sdk`, `@sentry/node`,
-  `@sentry/browser` or `sentry-go` you already ship at a KissOPS DSN. Point it
-  back and nothing else changed.
-- **One page per incident, not one tool per signal.** Errors, logs, uptime,
+  `@sentry/browser` or `sentry-go` you already ship at a KissOPS DSN (browsers
+  get the project's public `pub_…` DSN). Point it back and nothing else
+  changed.
+- **One page per project, not one tool per signal.** Errors, logs, uptime,
   cron, backups, host vitals and alerts land on the same project, with one
   escalation model, a rotation and a public status page.
 - **AGPL-3.0, no paid edition, no phone-home.** Every feature is in this
@@ -55,7 +54,8 @@ INIT_ADMIN_EMAIL=you@example.com INIT_ADMIN_PASSWORD=pick-12-chars-or-more \
 ./bin/kissops
 ```
 
-The database is `./data/kissops.db` unless `SQLITE_PATH` says otherwise.
+The database is `./data/kissops.db` unless `SQLITE_PATH` says otherwise. It
+listens on `:8080`; set `HTTP_ADDR` (and `BASE_URL`) to change it.
 Templates and static assets are embedded: the binary is the deployment.
 
 ## Send a first error
@@ -82,7 +82,7 @@ curl -X POST "http://localhost:8080/api/1/store/" \
 
 The error group appears on the Errors page within a few seconds.
 
-Logs, uptime checks, cron heartbeats, deploy markers, host vitals and backup
+Logs, cron heartbeats, deploy markers, host vitals and backup
 reports each have their own ingest path, all authenticated by the same DSN.
 To declare monitors, backups and alert routing in a committed `kissops.yaml`
 and hand your application a single secret, see
@@ -98,12 +98,12 @@ understanding as of December 2026; corrections are welcome as issues.
 | | Covers | Self-hosted footprint | Licence | Where it goes further than KissOPS |
 |---|---|---|---|---|
 | **KissOPS** | Sentry-compatible errors, logs, uptime/TCP/DNS/heartbeat monitors, host vitals, backup monitoring, escalation and on-call, status pages | one Go binary + SQLite (or Postgres) | AGPL-3.0 | — |
-| **Sentry** | errors, tracing, profiling, session replay, logs, crons, uptime | many services (Postgres, ClickHouse, Kafka, Redis, …) | FSL (each release becomes Apache-2.0 after two years) | depth of error tooling, tracing and APM, source maps, replay |
-| **GlitchTip** | Sentry-compatible errors, basic performance, uptime monitoring | Django app + Postgres and a few services | MIT | closer to Sentry's error UI, longer track record |
-| **Uptime Kuma** | uptime monitors of many kinds, status pages, notifications | Node.js app + SQLite or MariaDB | MIT | far more monitor types and notification integrations |
-| **Healthchecks** | cron and heartbeat monitoring | Django app + database; also hosted | BSD-3-Clause | cron-expression schedules, start/fail signals, many integrations |
-| **Grafana stack** (Grafana, Prometheus, Loki, Alertmanager, …) | metrics, logs, traces, dashboards, alerting, on-call | several services | AGPL-3.0 / Apache-2.0 depending on component | arbitrary metrics, query languages, dashboards, scale |
-| **Better Stack** | uptime, logs, errors, on-call, status pages | hosted only | proprietary | nothing to operate, multi-region probes, phone support |
+| **Sentry** | errors, tracing, profiling, session replay, logs, crons, uptime | many services (Postgres, ClickHouse, Kafka, Redis, …) | FSL-1.1-Apache-2.0 (each release becomes Apache-2.0 after two years) | depth of error tooling, tracing and APM, source maps, replay |
+| **GlitchTip** | Sentry-compatible errors, basic performance, uptime monitoring, logs | Django app + Postgres (Valkey optional) | MIT | UI and SDK behaviour close to Sentry's |
+| **Uptime Kuma** | uptime monitors of many kinds, status pages, notifications | Node.js app + SQLite or MariaDB (embedded or external) | MIT | far more monitor types and notification integrations |
+| **Healthchecks** | cron and heartbeat monitoring | Django app + Postgres or MySQL; also hosted | BSD-3-Clause | cron-expression schedules, start/fail signals, many integrations |
+| **Grafana stack** (Grafana, Prometheus, Loki, Alertmanager, …) | metrics, logs, traces, dashboards, alerting (on-call only in Grafana Cloud) | several services | AGPL-3.0 / Apache-2.0 depending on component | arbitrary metrics, query languages, dashboards, scale |
+| **Better Stack** | uptime, logs, errors, on-call, status pages | hosted only | proprietary | nothing to operate, checks from several regions, phone-call alerts |
 
 If you already run one of these and it works for you, keep it.
 
@@ -115,7 +115,7 @@ This list is short on purpose.
   canonical normalizer. Per-project fingerprint rules are how error tracking
   becomes a second job, and the design refuses them.
 - **No multi-layer rotation calendars.** There is a rotation and a "Take the
-  pager" button. That covers what a team of eight does at 3am.
+  pager" button. For a small team, that is usually enough.
 - **No distributed tracing, no APM, no profiler.** Endpoint latency and error
   rates, yes. A flame graph, no.
 - **No plugin marketplace, no query language, no dashboard builder.** The pages
@@ -186,6 +186,10 @@ cp .env.example .env   # set PG_PASSWORD and PG_APP_PASSWORD too
 docker compose -f docker-compose.pg.yml up -d
 ```
 
+`docker-compose.pg.yml` tunes Postgres for a 16 vCPU / 64 GB machine
+(`shared_buffers=4GB` and friends): lower those settings before running it on
+a small VM.
+
 **Backups.** Both setups back themselves up daily into `./backups` and can
 page you when a backup is late or shrinks. Copy that directory off the
 machine.
@@ -203,8 +207,8 @@ traffic on SQLite:
 | | |
 |---|---|
 | Database at equilibrium | 3.45 GB, stable once retention closed the loop |
-| Error events | ~11 000/day, 14-day retention |
-| Log lines | ~64 000/day |
+| Error events | ~11,000/day, 14-day retention |
+| Log lines | ~64,000/day |
 | Page render | 50–150 ms, warm |
 
 Retention is set per surface in Settings; shortening a window is how you

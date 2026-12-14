@@ -22,7 +22,7 @@ makes no licence check.
 
 ## How this is paid for
 
-Nothing for sale is a feature. Four things are, all of them around the same
+No feature is for sale. Four things are, all of them around the same
 build:
 
 - **Hosting.** The hosted service runs the code in this repository. You pay
@@ -59,9 +59,8 @@ a reason it does not deliver.
 
 The AGPL **does not** stop someone from hosting KissOPS and competing with us.
 It requires them to publish their modifications. A competitor who complies is
-entitled to compete. Licences that actually forbid that — SSPL, BSL — are not
-open source, and calling something open source that is not is worse than
-charging for it honestly.
+entitled to compete. Licences that forbid that, such as SSPL and BSL, are not
+OSI-approved.
 
 What it does do is keep the improvements circulating: nobody builds a closed
 derivative of this and keeps the work.

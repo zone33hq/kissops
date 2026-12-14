@@ -48,8 +48,8 @@ Out of scope, though still worth telling us about:
 
 - Findings against a public demo instance that are really about its demo
   data.
-- Missing `Content-Security-Policy`. Known; it needs nonces in the templates
-  first. The other headers are set by the app itself.
+- Missing `Content-Security-Policy` outside public status pages. Known; it
+  needs nonces in the templates first. The other headers are set by the app itself.
 - Reports from automated scanners with no demonstrated impact.
 
 ## Credentials, in one table
@@ -89,7 +89,7 @@ a new one from the project page.
 
 ## For operators
 
-Two things worth knowing when you run KissOPS yourself:
+Worth knowing when you run KissOPS yourself:
 
 - **The debug bar is off unless you turn it on.** `KISSOPS_DEBUG_BAR=1` enables
   per-request SQL capture (SQLite and Postgres) and the `/debug` pages, restricted
@@ -125,7 +125,7 @@ Two things worth knowing when you run KissOPS yourself:
   the operator named it. The setting is refused on the SaaS, where the
   destination check keeps tenants apart. A proxy's credentials are never
   logged, shown or put in a support bundle.
-- **Login is throttled** at 10 attempts per address and 100 per client IP
+- **Login is throttled** at 10 attempts per account email and 100 per client IP
   per 15 minutes. Behind a proxy, set `KISSOPS_TRUSTED_PROXIES` or every
   user shares the proxy's budget.
 

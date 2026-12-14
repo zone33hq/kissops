@@ -71,7 +71,7 @@ object storage, your existing backup tool).
 | Postgres | the `backup` service: `pg_dump -Fc`, checked with `pg_restore --list` | `kissops-<UTC>.dump` |
 
 Take one now: `docker compose exec kissops /app/kissops backup` (SQLite), or
-restart the `backup` service (Postgres).
+`docker compose -f docker-compose.pg.yml restart backup` (Postgres).
 
 ### Get paged when a backup is late or shrinks
 
@@ -105,7 +105,7 @@ docker run --rm -v "$(basename "$PWD")_kissops-data:/data" -v "$PWD/backups:/b:r
   sh -c 'rm -f /data/kissops.db-wal /data/kissops.db-shm &&
          gunzip -c /b/kissops-20261008T031000Z.db.gz > /data/kissops.db &&
          chown 65532:65532 /data/kissops.db'
-docker compose start kissops
+docker compose -f docker-compose.pg.yml start kissops
 ```
 
 ### Restore, Postgres
@@ -115,10 +115,10 @@ the stack once first: the app's first start creates the `kissops_app` and
 `kissops_admin` roles the dump grants to.
 
 ```sh
-docker compose stop kissops
-docker compose exec -T postgres pg_restore -U kissops -d kissops --clean --if-exists \
+docker compose -f docker-compose.pg.yml stop kissops
+docker compose -f docker-compose.pg.yml exec -T postgres pg_restore -U kissops -d kissops --clean --if-exists \
   < backups/kissops-20261008T031000Z.dump
-docker compose start kissops
+docker compose -f docker-compose.pg.yml start kissops
 ```
 
 ## Behind your own reverse proxy
@@ -134,7 +134,8 @@ The compose file ships Caddy, but any reverse proxy works. It must:
 
 The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
 `Permissions-Policy` and `Cross-Origin-Opener-Policy` itself, and HSTS when
-`BASE_URL` is https. There is no Content-Security-Policy yet.
+`BASE_URL` is https. Public status pages send a strict Content-Security-Policy;
+the app's other pages have none yet.
 
 API keys act as an org admin for projects, monitors, alerts and channels;
 only owners and admins can create one, and a key cannot manage members or
