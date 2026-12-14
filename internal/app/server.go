@@ -530,8 +530,10 @@ func NewHTTPServer(ctx context.Context, c *Container) (*http.Server, error) {
 			middleware.Recover(mux, middleware.SecurityHeaders(strings.HasPrefix(c.Cfg.BaseURL, "https://"))(debugWrap(mux, c.DebugRing)))),
 		ReadHeaderTimeout: 5 * time.Second,
 		// ReadTimeout bounds the whole request, body included: a client that
-		// trickles an ingest payload cannot hold a connection for ever.
-		ReadTimeout: 60 * time.Second,
+		// trickles a payload cannot hold a connection for ever. Five minutes
+		// lets a 10 MiB envelope through a ~35 KB/s link (an agent or SDK on
+		// a poor uplink); bodies are size-capped anyway.
+		ReadTimeout: 5 * time.Minute,
 		// No endpoint streams (no SSE, no long polling; MCP runs in
 		// kissops-cli over stdio), so a write deadline is safe. It is generous
 		// because the largest responses are downloads (agent and CLI binaries

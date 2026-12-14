@@ -53,18 +53,20 @@ func SelfHostedBootstrap(ctx context.Context, meta domain.MetaStore, cfg Config)
 		return fmt.Errorf("check org: %w", err)
 	}
 
+	// Checked only here, on the first boot, and before anything is written:
+	// on later boots the value in .env is no longer used, and refusing it then
+	// would stop an existing install from starting; checked after the org
+	// existed, a refusal would turn the retry into a later boot with no admin.
+	if err := checkInitAdminPassword(cfg.InitAdminPass); err != nil {
+		return err
+	}
+
 	if err := meta.CreateOrg(ctx, &domain.Org{
 		ID: "self", Name: "Self-Hosted", Plan: "self_hosted", CreatedAt: now,
 	}); err != nil {
 		return fmt.Errorf("create org: %w", err)
 	}
 
-	// Checked only here, when the account is about to be created: on later
-	// boots the value in .env is no longer used, and refusing it then would
-	// stop an existing install from starting.
-	if err := checkInitAdminPassword(cfg.InitAdminPass); err != nil {
-		return err
-	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(cfg.InitAdminPass), 12)
 	if err != nil {
 		return fmt.Errorf("bcrypt: %w", err)

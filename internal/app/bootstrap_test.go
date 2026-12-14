@@ -133,3 +133,26 @@ func TestBootstrapRefusesWeakInitialPassword(t *testing.T) {
 		t.Fatalf("later boot with the placeholder must still start: %v", err)
 	}
 }
+
+// A refused first password must leave nothing behind: the next boot, with a
+// valid password, is still the first boot and creates the admin. (The check
+// once ran after the org was created, so the retry saw an existing org, took
+// the later-boot path and left an install with no account at all.)
+func TestBootstrapRetriesAfterARefusedPassword(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlstore.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	meta := sqlstore.NewMetaStore(db)
+	if err := SelfHostedBootstrap(ctx, meta, Config{InitAdminEmail: "admin@example.com", InitAdminPass: "change-this-before-you-start"}); err == nil {
+		t.Fatal("placeholder password accepted")
+	}
+	if err := SelfHostedBootstrap(ctx, meta, Config{InitAdminEmail: "admin@example.com", InitAdminPass: "a-real-password"}); err != nil {
+		t.Fatalf("retry with a valid password: %v", err)
+	}
+	if _, err := meta.GetUserByEmail(ctx, "admin@example.com"); err != nil {
+		t.Fatalf("no admin after the retry: %v", err)
+	}
+}

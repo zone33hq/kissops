@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html/template"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/zone33hq/kissops/internal/auth"
@@ -183,7 +184,14 @@ func (h *StatusAdminHandler) SaveSettings(w http.ResponseWriter, r *http.Request
 	}
 	page.Description = r.FormValue("description")
 	page.PublicEnabled = r.FormValue("public_enabled") == "on"
-	page.BrandLogoURL = r.FormValue("brand_logo_url")
+	// The public page's Content-Security-Policy loads images from itself and
+	// from https only: an http:// logo would silently not show.
+	logo := strings.TrimSpace(r.FormValue("brand_logo_url"))
+	if logo != "" && !strings.HasPrefix(logo, "https://") && !strings.HasPrefix(logo, "/") {
+		http.Error(w, "the logo URL must start with https:// (the public page refuses http images)", 400)
+		return
+	}
+	page.BrandLogoURL = logo
 	page.BrandColor = r.FormValue("brand_color")
 	if err := h.status.UpdateStatusPage(r.Context(), page); err != nil {
 		http.Error(w, err.Error(), 500)

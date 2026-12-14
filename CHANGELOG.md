@@ -126,9 +126,11 @@ this; this entry summarises what ships rather than that history.
 - `COOKIE_SECRET` must be at least 32 bytes and `BASE_URL` a bare origin
   (`https://ops.example.com`, no path): the server refuses to start
   otherwise.
-- The default SQLite file is `./data/kissops.db`; the directory must exist,
-  or set `SQLITE_PATH`.
+- The default SQLite file is `./data/kissops.db` (the directory is created
+  if missing); set `SQLITE_PATH` to move it.
 - The image runs as UID 65532. Named volumes get the right owner; a bind
   mount (`./backups` in the compose files, or `/data`) must be
-  `chown 65532:65532` on the host.
+  `chown 65532:65532` on the host. A volume first written by an earlier
+  image that ran as root keeps root-owned files: fix it once with
+  `docker run --rm -v <volume>:/data alpine chown -R 65532:65532 /data`.
 - A self-hosted install runs one organisation.

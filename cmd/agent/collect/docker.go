@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zone33hq/kissops/internal/domain"
@@ -28,6 +29,11 @@ const dockerFanOut = 8
 
 // dockerClient is a *http.Client speaking HTTP over the Docker unix socket.
 // We construct it lazily so missing-socket hosts pay nothing.
+// dockerDenied is set once the socket refused us (EACCES): the agent runs
+// as a non-root user that is not in the socket's group. Reported once, then
+// container metrics stay off instead of failing every cycle.
+var dockerDenied atomic.Bool
+
 var (
 	dockerClientOnce sync.Once
 	dockerClient     *http.Client
@@ -62,11 +68,14 @@ func ensureDockerClient() {
 // is not an error.
 func Docker(ctx context.Context) ([]domain.DockerContainer, error) {
 	ensureDockerClient()
-	if !dockerAvailable {
+	if !dockerAvailable || dockerDenied.Load() {
 		return nil, nil
 	}
 	containers, err := listContainers(ctx)
 	if err != nil {
+		if errors.Is(err, os.ErrPermission) && !dockerDenied.Swap(true) {
+			return nil, errors.New("docker: permission denied on the socket; container metrics are off until the agent runs with the socket's group (compose: group_add)")
+		}
 		return nil, err
 	}
 	if len(containers) == 0 {

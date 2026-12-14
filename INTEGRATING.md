@@ -525,6 +525,10 @@ The Docker socket is needed only to list containers and read their stats —
 drop that line and everything else still works. Be deliberate about it:
 `:ro` does **not** restrict the Docker API, so anything that can reach the
 socket can control the daemon. Mount it only if you want container metrics.
+The agent image runs as UID 65532, so it also needs the socket's group:
+add `group_add: ["<gid>"]` to the service, with the group id from
+`stat -c %g /var/run/docker.sock` on the host. Without it the agent reports
+"permission denied on the socket" once and leaves container metrics off.
 
 **One agent reports to exactly one destination** — there is no fan-out. Its
 identity is a UUID persisted under `/var/lib/kissops-agent`, so give every
