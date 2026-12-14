@@ -2,8 +2,9 @@
 
 ## Reporting a vulnerability
 
-Email **security@kissops.io**. Do not open a public issue, pull request or
-discussion.
+Email **security@kissops.io**, or use GitHub's private vulnerability
+reporting (Security tab → *Report a vulnerability*). Do not open a public
+issue, pull request or discussion.
 
 Include what you found, how to reproduce it, the version (shown on the
 Instance health page, and in the first line the server logs at start), and
