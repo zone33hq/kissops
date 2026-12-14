@@ -10,9 +10,10 @@ permissions:
 
 jobs:
   # Every commit of a pull request carries a Signed-off-by line (the DCO, see
-  # CONTRIBUTING.md).
+  # CONTRIBUTING.md). Dependabot's own pull requests are exempt: a bot cannot
+  # certify the DCO, and its changes are version bumps.
   dco:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
