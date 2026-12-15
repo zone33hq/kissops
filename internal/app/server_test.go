@@ -190,6 +190,49 @@ func TestFaviconDoesNotRenderTheHomePage(t *testing.T) {
 	}
 }
 
+// TestRobotsTxtDisallowsEverything: an instance is a private tool on a public
+// address, and nothing on it belongs in a search index. Without this route
+// crawlers got a redirect to /login (anonymous) and kept probing ingest,
+// installer and capability URLs, which a search console then reports as
+// errors. Status pages are capability URLs: indexing one would publish its
+// token. The test asks anonymously, as a crawler does.
+func TestRobotsTxtDisallowsEverything(t *testing.T) {
+	ctx := context.Background()
+	cfg := Config{
+		DeployMode:                "self_hosted",
+		HTTPAddr:                  ":0",
+		SQLitePath:                ":memory:",
+		CookieSecret:              []byte("01234567890123456789012345678901"),
+		InitAdminEmail:            "admin@example.com",
+		InitAdminPass:             "test-pass-12345",
+		SessionDays:               1,
+		EndpointPerfFlushInterval: 30 * time.Second,
+	}
+	c, err := Build(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	defer c.Close()
+
+	srv, err := NewHTTPServer(ctx, c)
+	if err != nil {
+		t.Fatalf("NewHTTPServer: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/robots.txt", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /robots.txt: status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Errorf("GET /robots.txt: Content-Type = %q, want text/plain", ct)
+	}
+	if body := rec.Body.String(); body != "User-agent: *\nDisallow: /\n" {
+		t.Errorf("GET /robots.txt: body = %q, want a disallow-all", body)
+	}
+}
+
 // TestUnmatchedPathsDoNotRenderTheHomePage is the general form of the favicon
 // bug. "GET /" is a subtree pattern, so ServeMux hands the home handler every
 // path nothing else claims. Before the guard in HomeHandler.Index, each of
@@ -241,7 +284,6 @@ func TestUnmatchedPathsDoNotRenderTheHomePage(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		"/robots.txt",
 		"/apple-touch-icon.png",
 		"/.well-known/appspecific/com.chrome.devtools.json",
 		"/wp-admin/setup.php",

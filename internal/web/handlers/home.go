@@ -45,7 +45,7 @@ type ProjectSummary struct {
 // of an empty grid.
 func (h *HomeHandler) Index(w http.ResponseWriter, r *http.Request) {
 	// "GET /" is registered as a subtree pattern, so ServeMux routes every path
-	// no other route claims here — /robots.txt, /apple-touch-icon.png,
+	// no other route claims here — /apple-touch-icon.png,
 	// /.well-known/appspecific/com.chrome.devtools.json, and typos. Without
 	// this guard each rendered the full home page: HTTP 200, ~10 KB of HTML,
 	// and 27 queries including an N+1, per request.

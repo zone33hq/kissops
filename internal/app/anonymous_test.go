@@ -48,6 +48,7 @@ type noSessionRoute struct {
 var noSessionRoutes = map[string]noSessionRoute{
 	"GET /static/":                         {open, "embedded CSS/JS, identical for every install"},
 	"GET /favicon.ico":                     {open, "204, no body"},
+	"GET /robots.txt":                      {open, "constant disallow-all, identical for every install"},
 	"GET /healthz":                         {open, "liveness; says ok and nothing else"},
 	"GET /login":                           {open, "login form"},
 	"POST /login":                          {open, "login submission; rate-limited"},

@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -133,6 +134,15 @@ func NewHTTPServer(ctx context.Context, c *Container) (*http.Server, error) {
 	// and an empty body stops the browser re-asking on every page.
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
+	})
+
+	// An instance is a private tool on a public address: nothing on it belongs
+	// in a search index. Without this, crawlers were redirected to /login and
+	// kept probing ingest, installer and capability URLs; status pages are
+	// capability URLs, so indexing one would publish its token.
+	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
 	})
 
 	// Public Sentry-compatible ingest (auth via X-Sentry-Auth, not session).
