@@ -154,6 +154,7 @@ var scopeSurfaces = []surface{
 
 	// --- Exempt ---
 	{pattern: "GET /favicon.ico", class: exempt, reason: "204, no body"},
+	{pattern: "GET /robots.txt", class: exempt, reason: "constant disallow-all, reads no tenant data"},
 	{pattern: "GET /static/", class: exempt, reason: "embedded assets, no org data"},
 	{pattern: "GET /login", class: exempt, reason: "unauthenticated"},
 	{pattern: "GET /healthz", class: exempt, reason: "liveness probe; returns a constant and reads no tenant data"},

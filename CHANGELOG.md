@@ -7,6 +7,12 @@ Breaking changes are called out in each entry.
 
 ## [Unreleased]
 
+### Added
+
+- `/robots.txt` answers `Disallow: /`, without a session: search engines
+  stop crawling an instance, and a status page's capability URL cannot end
+  up in a search index.
+
 ## [0.1.0] - 2026-12-14
 
 First public release. KissOPS has run in production for its authors before
