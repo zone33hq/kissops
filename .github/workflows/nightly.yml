@@ -1,0 +1,112 @@
+# The nightly run: what a user does with KissOPS, on a clean runner, every
+# night. The README's Docker Compose install (SQLite, then Postgres), an
+# upgrade from the latest release to main with the data kept, and the
+# Playwright browser smoke. None of it gates a pull request; a failing job
+# opens an issue labelled nightly and a passing one closes it.
+# While the repository is private, only a manual run does anything.
+name: nightly
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A scheduled run's event does not say whether the repository is private.
+  gate:
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$private" = false ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # README "Production": docker-compose.yml, Caddy in front, SQLite.
+  install-sqlite:
+    needs: gate
+    if: needs.gate.outputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/scripts/nightly-install.sh docker-compose.yml
+      - if: always()
+        run: docker compose -f docker-compose.yml down -v || true
+
+  # README "Postgres": docker-compose.pg.yml, as shipped.
+  install-postgres:
+    needs: gate
+    if: needs.gate.outputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/scripts/nightly-install.sh docker-compose.pg.yml
+      - if: always()
+        run: docker compose -f docker-compose.pg.yml down -v || true
+
+  # The latest published image, then an image built from main, on one volume.
+  upgrade:
+    needs: gate
+    if: needs.gate.outputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/scripts/nightly-upgrade.sh
+        env:
+          OLD_IMAGE: ghcr.io/${{ github.repository }}:latest
+
+  # `make e2e`: the Playwright smoke against a binary built from main.
+  e2e:
+    needs: gate
+    if: needs.gate.outputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      # The runner's Node; Chromium's system libraries are not all on the image.
+      - working-directory: e2e
+        run: |
+          node --version
+          npm ci
+          npx playwright install --with-deps chromium
+      - run: make e2e
+
+  report:
+    needs: [gate, install-sqlite, install-postgres, upgrade, e2e]
+    if: ${{ !cancelled() && needs.gate.outputs.run }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: sh .github/scripts/nightly-report.sh
